@@ -21,6 +21,7 @@ use crate::audio::VoiceSettings;
 use crate::content::{BookPage, Chapter};
 use crate::display::{self, InterfaceScale};
 use crate::error;
+use crate::infra::annotations::{Annotation, HighlightColor, NewAnnotation};
 use crate::infra::db::{self, Database};
 use crate::library::{self, CoverCache, ImportGrants};
 use crate::narration::{self, Control};
@@ -630,6 +631,117 @@ async fn delete_book_permanently_with(
     run_blocking(move || library::delete_book_permanently(&database, i64::from(id))).await
 }
 
+/// Lists every highlight and note stored for one shelved book, ordered by id.
+///
+/// # Errors
+///
+/// Returns an [`error::AppError`] when the book is absent or trashed, or when
+/// the query fails.
+#[tauri::command]
+#[specta::specta]
+async fn annotations(
+    database: State<'_, Arc<Database>>,
+    id: i32,
+) -> Result<Vec<Annotation>, error::AppError> {
+    annotations_with(Arc::clone(&database), id).await
+}
+
+#[tracing::instrument(name = "annotations", skip(database))]
+async fn annotations_with(
+    database: Arc<Database>,
+    id: i32,
+) -> Result<Vec<Annotation>, error::AppError> {
+    run_blocking(move || {
+        database.with(|connection| crate::infra::annotations::list(connection, i64::from(id)))
+    })
+    .await
+}
+
+/// Validates and stores one highlight or note for a shelved book.
+///
+/// # Errors
+///
+/// Returns an [`error::AppError`] when the annotation is invalid, the book is
+/// absent or trashed, or the write fails.
+#[tauri::command]
+#[specta::specta]
+async fn add_annotation(
+    database: State<'_, Arc<Database>>,
+    id: i32,
+    annotation: NewAnnotation,
+) -> Result<Annotation, error::AppError> {
+    add_annotation_with(Arc::clone(&database), id, annotation).await
+}
+
+#[tracing::instrument(name = "add_annotation", skip(database, annotation))]
+async fn add_annotation_with(
+    database: Arc<Database>,
+    id: i32,
+    annotation: NewAnnotation,
+) -> Result<Annotation, error::AppError> {
+    run_blocking(move || {
+        database.with(|connection| {
+            crate::infra::annotations::add(connection, i64::from(id), &annotation)
+        })
+    })
+    .await
+}
+
+/// Changes an annotation's color and note and returns the updated record.
+///
+/// # Errors
+///
+/// Returns an [`error::AppError`] when the note is too long, the annotation is
+/// absent, or the write fails.
+#[tauri::command]
+#[specta::specta]
+async fn update_annotation(
+    database: State<'_, Arc<Database>>,
+    id: i32,
+    color: HighlightColor,
+    note: String,
+) -> Result<Annotation, error::AppError> {
+    update_annotation_with(Arc::clone(&database), id, color, note).await
+}
+
+#[tracing::instrument(name = "update_annotation", skip(database, note))]
+async fn update_annotation_with(
+    database: Arc<Database>,
+    id: i32,
+    color: HighlightColor,
+    note: String,
+) -> Result<Annotation, error::AppError> {
+    run_blocking(move || {
+        database.with(|connection| {
+            crate::infra::annotations::update(connection, i64::from(id), color, &note)
+        })
+    })
+    .await
+}
+
+/// Deletes one annotation.
+///
+/// # Errors
+///
+/// Returns an [`error::AppError`] when the annotation is absent or the delete
+/// fails.
+#[tauri::command]
+#[specta::specta]
+async fn remove_annotation(
+    database: State<'_, Arc<Database>>,
+    id: i32,
+) -> Result<(), error::AppError> {
+    remove_annotation_with(Arc::clone(&database), id).await
+}
+
+#[tracing::instrument(name = "remove_annotation", skip(database))]
+async fn remove_annotation_with(database: Arc<Database>, id: i32) -> Result<(), error::AppError> {
+    run_blocking(move || {
+        database.with(|connection| crate::infra::annotations::remove(connection, i64::from(id)))
+    })
+    .await
+}
+
 /// Lists speech providers, their availability, and their installed voices.
 ///
 /// # Errors
@@ -954,6 +1066,10 @@ pub(crate) fn specta_builder() -> Builder<tauri::Wry> {
             trash_book,
             restore_book,
             delete_book_permanently,
+            annotations,
+            add_annotation,
+            update_annotation,
+            remove_annotation,
             set_book_progress,
             flush_progress,
             narration_providers,
@@ -984,6 +1100,9 @@ pub(crate) fn specta_builder() -> Builder<tauri::Wry> {
         .typ::<db::BookFormat>()
         .typ::<db::ReadingStatus>()
         .typ::<db::ReadingProgress>()
+        .typ::<Annotation>()
+        .typ::<NewAnnotation>()
+        .typ::<HighlightColor>()
         .typ::<BookPage>()
         .typ::<Chapter>()
         .typ::<narration::NarrationEvent>()

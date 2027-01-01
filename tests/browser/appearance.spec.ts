@@ -51,6 +51,7 @@ async function openApp(page: Page, document = whitePdf()) {
         desktop.saved.push(appearance as Desktop["saved"][number]);
         return null;
       },
+      annotations: () => [],
       interface_scale: () => 100,
       list_books: () => [book],
       narration_providers: () => [],

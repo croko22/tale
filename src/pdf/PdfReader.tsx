@@ -1,8 +1,12 @@
 import { createEffect, createSignal, onCleanup, onMount, Show } from "solid-js";
+import { AnnotationMenu, type PassageRequest } from "../annotations/AnnotationMenu";
+import { createAnnotations } from "../annotations/createAnnotations";
+import { paintAnnotations } from "../annotations/paint";
+import { annotationAt, locate, passageOf, rangeOf, spanOf } from "../annotations/passage";
 import type { PlaybackChunk } from "../audio/chunks";
 import type { NarrationController } from "../audio/narration";
 import { visiblePage } from "../audio/visible-page";
-import type { Book_Serialize } from "../bindings";
+import type { Annotation, Book_Serialize } from "../bindings";
 import { Icon } from "../components/ui/Icon";
 import { ViewControls } from "../components/ui/ViewControls";
 import { ImportedReader } from "../ImportedReader";
@@ -22,8 +26,10 @@ import {
 import {
   applyPdfSentenceHighlight,
   clearPdfSentenceHighlight,
+  placePdfText,
   textOffsetInItem,
 } from "./selection";
+import type { PdfPageSource } from "./sentence-map";
 import {
   decodePdfAnchor,
   encodePdfAnchor,
@@ -31,7 +37,7 @@ import {
   type PdfTextAnchor,
   resolvePdfAnchor,
 } from "./text-position";
-import { findSentenceAtPoint, type PdfSentenceRange } from "./text-runs";
+import { findSentenceAtPoint, type PdfPoint, type PdfSentenceRange } from "./text-runs";
 import "./pdf.css";
 
 type PdfMode = "loading" | "canvas" | "text";
@@ -145,6 +151,10 @@ export function PdfReader(props: PdfReaderProps) {
   let settleFrame = 0;
   let settleWidth = -1;
   const gate = createRenderGate();
+  const annotations = createAnnotations(props.book.id);
+  const [request, setRequest] = createSignal<PassageRequest>();
+  /** Text of the rendered page, which highlights are placed in. */
+  const [source, setSource] = createSignal<PdfPageSource>();
   const [listenPage, setListenPage] = createSignal(0);
   let spoken: PdfNarrationText | undefined;
   let detachNarration: (() => void) | undefined;
@@ -293,8 +303,24 @@ export function PdfReader(props: PdfReaderProps) {
     if (!textEl) return;
     clearPdfSentenceHighlight(textEl);
     const marks = applyPdfSentenceHighlight(textEl, range);
+    paintHighlights();
     marks[marks.length - 1]?.scrollIntoView?.({ block: "nearest" });
     marks[0]?.scrollIntoView?.({ block: "nearest" });
+  }
+
+  /** Shows this page's highlights; needed again whenever a mark splits its text. */
+  function paintHighlights(): void {
+    const page = source();
+    if (!textEl || !page) return;
+    const section = String(renderedPage());
+    const target = request()?.passage;
+    paintAnnotations(
+      window,
+      placePdfText(textEl, page),
+      page.text,
+      annotations.items().filter((item) => item.section === section),
+      target?.section === section ? target : undefined,
+    );
   }
 
   async function open(): Promise<void> {
@@ -381,6 +407,7 @@ export function PdfReader(props: PdfReaderProps) {
       setHasText(result.hasText);
       setRenderedPage(target);
       setPageSentences(result.sentences);
+      setSource(result.source);
       setRendered(true);
       // A pending restore owns the first mark on this page; otherwise re-apply
       // the selection the user already had so a re-fit never loses it.
@@ -390,6 +417,7 @@ export function PdfReader(props: PdfReaderProps) {
         if (props.narration?.owns(props.book)) showMark(activeMark.range);
         else if (textEl) applyPdfSentenceHighlight(textEl, activeMark.range);
       }
+      paintHighlights();
     } catch (cause) {
       if (disposed || !gate.isCurrent(ticket)) return;
       setRenderError(errorMessage(cause, "This page could not be rendered."));
@@ -431,10 +459,86 @@ export function PdfReader(props: PdfReaderProps) {
     return undefined;
   }
 
+  /** The page text under the pointer, or undefined on margins and between lines. */
+  function textPoint(event: MouseEvent): PdfPoint | undefined {
+    const caret = caretPoint(event);
+    if (!caret || !textEl) return undefined;
+    const element =
+      caret.node.nodeType === Node.ELEMENT_NODE
+        ? (caret.node as Element)
+        : caret.node.parentElement;
+    const itemEl = element?.closest<HTMLElement>("[data-pdf-item]");
+    if (!itemEl || !textEl.contains(itemEl)) return undefined;
+    const item = Number(itemEl.dataset.pdfItem);
+    if (!Number.isSafeInteger(item)) return undefined;
+    const offset = textOffsetInItem(itemEl, caret.node, caret.offset);
+    return offset < 0 ? undefined : { item, offset };
+  }
+
+  /**
+   * Opens the passage menu: for the selection when the pointer is in it or on no
+   * text, otherwise for the clicked highlight or sentence.
+   */
+  function openPassage(event: MouseEvent): void {
+    // The web view's own menu would offer to reload the app.
+    event.preventDefault();
+    const page = source();
+    if (!textEl || !page || !rendered() || renderedPage() !== pageNumber()) return;
+    const section = String(renderedPage());
+    const texts = placePdfText(textEl, page);
+    const selection = document.getSelection();
+    const selected =
+      selection?.rangeCount && !selection.isCollapsed
+        ? spanOf(selection.getRangeAt(0), texts)
+        : undefined;
+    const point = textPoint(event);
+    const run = point && page.runs.find(({ item }) => item === point.item);
+    const offset = point && run && run.start + point.offset;
+    const inside =
+      selected && (offset === undefined || (offset >= selected.start && offset <= selected.end));
+    let passage = inside ? passageOf(section, page.text, selected) : undefined;
+    let existing: Annotation | undefined;
+    if (passage) {
+      const { start, end } = passage;
+      existing = annotations
+        .items()
+        .find((item) => item.section === section && item.start === start && item.end === end);
+    }
+    if (!passage && point && offset !== undefined) {
+      existing = annotationAt(annotations.items(), section, page.text, offset);
+      const sentences = pageSentences();
+      const span =
+        (existing && locate(existing, page.text)) ??
+        sentences[findSentenceAtPoint(sentences, point)];
+      passage = span && passageOf(section, page.text, span);
+    }
+    const box = passage && rangeOf(passage, texts)?.getBoundingClientRect();
+    if (!passage || !box) return;
+    const start = passage.start;
+    const listen = spoken?.chunks.length
+      ? () => {
+          if (spoken)
+            void props.narration?.readFromHere(pdfChunkAt(spoken.chunks, Number(section), start));
+        }
+      : undefined;
+    setRequest({
+      point:
+        event.clientX || event.clientY
+          ? { x: event.clientX, y: event.clientY }
+          : { x: box.left, y: box.bottom },
+      box: { x: box.x, y: box.y, width: box.width, height: box.height },
+      passage,
+      existing,
+      listen,
+      deselect: () => document.getSelection()?.removeAllRanges(),
+    });
+  }
+
   function selectSentence(sentence: PdfSentenceRange, index: number): void {
     if (!textEl) return;
     clearPdfSentenceHighlight(textEl);
     applyPdfSentenceHighlight(textEl, sentence);
+    paintHighlights();
     activeMark = { page: renderedPage(), range: sentence };
     // From here the canvas owns the row even if encoding fails, so a v1
     // checkpoint is never written over the user's explicit choice.
@@ -467,20 +571,9 @@ export function PdfReader(props: PdfReaderProps) {
     const sentences = pageSentences();
     if (!rendered() || renderedPage() !== pageNumber() || sentences.length === 0 || !textEl) return;
 
-    const caret = caretPoint(event);
-    if (!caret) return;
-    const element =
-      caret.node.nodeType === Node.ELEMENT_NODE
-        ? (caret.node as Element)
-        : caret.node.parentElement;
-    const itemEl = element?.closest<HTMLElement>("[data-pdf-item]");
-    if (!itemEl || !textEl.contains(itemEl)) return;
-
-    const item = Number(itemEl.dataset.pdfItem);
-    if (!Number.isSafeInteger(item)) return;
-    const offset = textOffsetInItem(itemEl, caret.node, caret.offset);
-    if (offset < 0) return;
-    const index = findSentenceAtPoint(sentences, { item, offset });
+    const point = textPoint(event);
+    if (!point) return;
+    const index = findSentenceAtPoint(sentences, point);
     if (index < 0) return;
     // While the player is speaking, it owns the mark and the saved position.
     if (props.narration?.owns(props.book)) return;
@@ -499,6 +592,12 @@ export function PdfReader(props: PdfReaderProps) {
   createEffect(() => {
     if (mode() !== "canvas") return;
     void paint(pageNumber());
+  });
+
+  createEffect(paintHighlights);
+  // The names are the window's: another book must not find this one's ranges.
+  onCleanup(() => {
+    if (textEl) paintAnnotations(window, [], "", []);
   });
 
   /**
@@ -630,6 +729,7 @@ export function PdfReader(props: PdfReaderProps) {
                 ref={textEl}
                 on:pointerdown={trackPress}
                 on:click={handleClick}
+                on:contextmenu={openPassage}
               />
             </div>
           </div>
@@ -643,6 +743,22 @@ export function PdfReader(props: PdfReaderProps) {
               <p class="pdf-position-note" role="status">
                 {message()}
               </p>
+            )}
+          </Show>
+          <Show when={!request() && annotations.error()}>
+            {(message) => (
+              <p class="import-error" role="alert">
+                {message()}
+              </p>
+            )}
+          </Show>
+          <Show when={request()} keyed>
+            {(open) => (
+              <AnnotationMenu
+                request={open}
+                annotations={annotations}
+                onClose={() => setRequest(undefined)}
+              />
             )}
           </Show>
           <Show when={props.reader.error()}>

@@ -190,6 +190,7 @@ const MIGRATIONS: &[&str] = &[
     MIGRATION_2_LIST_ORDER_INDEX,
     MIGRATION_3_BOOK_TRASH,
     MIGRATION_4_VOICE_SETTINGS,
+    MIGRATION_5_ANNOTATIONS,
 ];
 
 #[allow(clippy::cast_possible_wrap)]
@@ -217,6 +218,25 @@ CREATE TABLE IF NOT EXISTS settings (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+";
+
+/// Highlights and notes attached to one section of a book. Offsets are half-open
+/// UTF-16 coordinates into the section's source text; annotations cascade when
+/// their book is permanently deleted.
+const MIGRATION_5_ANNOTATIONS: &str = "
+CREATE TABLE annotations (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    book_id      INTEGER NOT NULL REFERENCES books(id) ON DELETE CASCADE,
+    section      TEXT    NOT NULL,
+    start_offset INTEGER NOT NULL CHECK (start_offset >= 0),
+    end_offset   INTEGER NOT NULL CHECK (end_offset > start_offset),
+    quote        TEXT    NOT NULL,
+    color        TEXT    NOT NULL CHECK (color IN ('yellow', 'green', 'blue', 'pink', 'purple')),
+    note         TEXT    NOT NULL DEFAULT '',
+    created_at   INTEGER NOT NULL,
+    updated_at   INTEGER NOT NULL
+);
+CREATE INDEX idx_annotations_book ON annotations(book_id);
 ";
 
 const SCHEMA_V1: &str = "
@@ -1218,7 +1238,7 @@ mod tests {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .expect("version");
         assert_eq!(version, SCHEMA_VERSION);
-        assert_eq!(SCHEMA_VERSION, 4);
+        assert_eq!(SCHEMA_VERSION, 5);
         assert_eq!(index_names(&connection), ["idx_books_added_at_id"]);
 
         let book = find_by_hash(&connection, "v2-hash")
@@ -1259,8 +1279,8 @@ mod tests {
             .with(|connection| {
                 let version: i64 =
                     connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-                assert_eq!(version, 4);
-                assert_eq!(SCHEMA_VERSION, 4);
+                assert_eq!(version, 5);
+                assert_eq!(SCHEMA_VERSION, 5);
                 assert_eq!(index_names(connection), ["idx_books_added_at_id"]);
 
                 let book = find_by_hash(connection, "v1-hash")?.expect("book kept");
@@ -1430,21 +1450,24 @@ mod tests {
                 .execute_batch(MIGRATION_4_VOICE_SETTINGS)
                 .expect("v4 schema");
             connection
+                .execute_batch(MIGRATION_5_ANNOTATIONS)
+                .expect("v5 schema");
+            connection
                 .execute_batch(
-                    "PRAGMA user_version = 4;
+                    "PRAGMA user_version = 5;
                      INSERT INTO books (content_hash, format, path, title, added_at, updated_at)
-                     VALUES ('v4-bytes', 'epub', '/tmp/v4.epub', 'Untouched', 1, 1);",
+                     VALUES ('v5-bytes', 'epub', '/tmp/v5.epub', 'Untouched', 1, 1);",
                 )
-                .expect("v4 fixture");
+                .expect("v5 fixture");
         }
         let before = std::fs::read(&path).expect("read before");
         initialize(&path).expect("open a migrated database");
         let after = std::fs::read(&path).expect("read after");
-        assert_eq!(before, after, "opening a version 4 database rewrote it");
+        assert_eq!(before, after, "opening a version 5 database rewrote it");
         let connection = open_connection(&path).expect("open");
         let title: String = connection
             .query_row(
-                "SELECT title FROM books WHERE content_hash = 'v4-bytes'",
+                "SELECT title FROM books WHERE content_hash = 'v5-bytes'",
                 [],
                 |row| row.get(0),
             )

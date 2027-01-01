@@ -6,6 +6,7 @@ everything described here. No Rust, Node, Bun or terminal setup is needed.
 - [Install on Windows](#install-on-windows) or [Linux](#install-on-linux)
 - [Add books](#add-books)
 - [Turn on narration](#turn-on-narration)
+- [Highlights and notes](#highlights-and-notes)
 - [Reader controls](#reader-controls)
 - [If something goes wrong](#if-something-goes-wrong)
 - [Where your data lives](#where-your-data-lives)
@@ -78,6 +79,24 @@ loudness without clipping.
 
 Kokoro needs a faster computer than the others, above all at high speeds.
 
+## Highlights and notes
+
+Right-click a sentence, or select some text and right-click it:
+
+- Pick one of five colors to highlight it.
+- **Add note** opens a small box next to the text. Clicking back into the book saves
+  the note, and so does **Ctrl + Enter**; only **Cancel** discards it. Text with a note
+  has a dotted underline.
+- **Read from here** starts narration at that sentence.
+- **Copy** copies the text.
+
+Right-click a highlight to change its color, edit its note, or remove it. Removing a
+highlight also removes its note.
+
+Highlights work in EPUBs and in PDFs that contain text. One highlight stays within one
+chapter of an EPUB, or one page of a PDF. They are kept in Tale's library on this
+computer; your book files are never changed.
+
 ## Reader controls
 
 - In an EPUB, click the right half of the page to advance or the left half to go back.
@@ -118,8 +137,12 @@ Your library database and installed voices live under
 Windows. The app never resets a library it cannot read;
 it shows the reason instead.
 
+The first start of a version with highlights upgrades the library. Older versions of
+Tale can no longer open it afterwards.
+
 ## What this alpha does not do yet
 
+- A list of all your highlights and notes, or exporting them.
 - macOS, or updating itself. Download new versions from the releases page.
 - Speech for scanned PDFs, which contain no text. A PDF sentence that continues
   on the next page is spoken as two parts.

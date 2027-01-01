@@ -36,6 +36,7 @@ Object.assign(window, {
       if (command === "read_epub_archive") return bytes;
       if (command === "set_book_progress") return book;
       if (command === "flush_progress") return null;
+      if (command === "annotations") return [];
       throw new Error(`Unexpected command ${command}`);
     },
   },

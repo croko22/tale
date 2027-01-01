@@ -1,9 +1,21 @@
+import { paintAnnotations } from "../annotations/paint";
+import {
+  annotationAt,
+  COLORS,
+  locate,
+  type Passage,
+  passageOf,
+  placeText,
+  rangeOf,
+  type Span,
+  spanOf,
+} from "../annotations/passage";
 import { chunkAt, type PlaybackChunk, sectionChunks } from "../audio/chunks";
-import type { Theme } from "../bindings";
+import type { Annotation, Theme } from "../bindings";
 import { openArchive } from "./archive";
 import { sectionText, sourceImages, type TextAnchor, textNodes } from "./document";
 import { clearHighlight, highlightRange, selectRange } from "./highlight";
-import { bindPageTurns } from "./page-turn";
+import { bindPageTurns, textHitAt } from "./page-turn";
 import { selectionOffset } from "./selection";
 import { sentenceSpanAt } from "./sentence";
 import type { PageLayout, PageState } from "./session";
@@ -24,6 +36,15 @@ type Frame = {
   height: number;
   rtl: boolean;
   style: HTMLStyleElement;
+  /** Whether highlights are on it, so an empty list still clears them. */
+  painted?: boolean;
+};
+/** A right click on book text, in window coordinates. */
+export type PassageHit = {
+  point: { x: number; y: number };
+  box: { x: number; y: number; width: number; height: number };
+  passage: Passage;
+  existing?: Annotation;
 };
 type Settings = { theme: Theme; font: number; width: number; height: number };
 const GAP = 48;
@@ -34,6 +55,20 @@ const palettes = {
   sepia: ["#f3ead7", "#463b2d"],
   dark: ["#1e2221", "#deded5"],
 };
+
+/**
+ * Saved highlights inside a book frame, which cannot see the application's
+ * variables. A missing role leaves its rule out.
+ */
+function highlightRules(role: (name: string) => string): string {
+  const rule = (name: string, body: string, value: string) =>
+    value ? `::highlight(tale-${name}){${body}${value}}` : "";
+  return [
+    ...COLORS.map((color) => rule(color, "background-color:", role(`--mark-${color}`))),
+    rule("target", "background-color:", role("--mark-target")),
+    rule("note", "text-decoration:underline dotted 2px ", role("--ink-soft")),
+  ].join("");
+}
 
 /** Source offset where the text of `page` begins, or of the next page that has some. */
 function textFrom(frame: Frame, page: number): number {
@@ -64,10 +99,102 @@ export class EpubLayout implements PageLayout {
   private measured?: Settings;
   private chunkCache?: PlaybackChunk[];
   private elements = new Map<number, HTMLIFrameElement>();
+  private annotations: readonly Annotation[] = [];
+  /** The passage an open menu or note acts on. */
+  private target?: Passage;
   constructor(
     private container: HTMLElement,
-    private options: { onInteract?: () => void; onKey?: (event: KeyboardEvent) => void } = {},
+    private options: {
+      onInteract?: () => void;
+      onKey?: (event: KeyboardEvent) => void;
+      onPassage?: (hit: PassageHit) => void;
+    } = {},
   ) {}
+
+  /** Shows these highlights, and `target` while a menu or note acts on it. */
+  annotate(annotations: readonly Annotation[], target?: Passage): void {
+    this.annotations = annotations;
+    this.target = target;
+    for (const frame of this.frames) this.paint(frame);
+  }
+
+  private paint(frame: Frame): void {
+    const annotations = this.annotations.filter(({ section }) => section === frame.id);
+    const target = this.target?.section === frame.id ? this.target : undefined;
+    const painted = annotations.length > 0 || target !== undefined;
+    // Most sections have nothing to show, nor anything to take away.
+    if (!painted && !frame.painted) return;
+    frame.painted = painted;
+    paintAnnotations(
+      frame.element.contentWindow as (Window & typeof globalThis) | null,
+      placeText(frame.nodes),
+      frame.text,
+      annotations,
+      target,
+    );
+  }
+
+  /** Reads the text nodes again after marks split or joined them. */
+  private remap(frame: Frame): void {
+    frame.nodes = textNodes(frame.doc);
+    this.paint(frame);
+  }
+
+  /** Drops the browser's own selection, which would cover a new highlight. */
+  deselect(): void {
+    for (const frame of this.frames) frame.doc.getSelection()?.removeAllRanges();
+  }
+
+  /** The visible book frame, to give the keyboard back to. */
+  activeFrame(): HTMLElement | undefined {
+    return this.frames[this.sectionIndex]?.element;
+  }
+
+  /**
+   * The passage a right click means: the selection when the pointer is in it or on
+   * no text at all, otherwise the clicked highlight, otherwise the sentence.
+   */
+  private passageAt(frame: Frame, event: MouseEvent): PassageHit | undefined {
+    const { doc, id, text } = frame;
+    const texts = placeText(frame.nodes);
+    const selection = doc.getSelection();
+    const selected =
+      selection?.rangeCount && !selection.isCollapsed
+        ? spanOf(selection.getRangeAt(0), texts)
+        : undefined;
+    const offset = textHitAt(doc, event.clientX, event.clientY)?.sourceOffset;
+    const within = (span: Span) =>
+      offset === undefined || (offset >= span.start && offset < span.end);
+    let passage = selected && within(selected) ? passageOf(id, text, selected) : undefined;
+    let existing: Annotation | undefined;
+    if (passage) {
+      const { start, end } = passage;
+      existing = this.annotations.find(
+        (item) => item.section === id && item.start === start && item.end === end,
+      );
+    } else if (offset !== undefined) {
+      existing = annotationAt(this.annotations, id, text, offset);
+      const span = (existing && locate(existing, text)) ?? sentenceSpanAt(doc, id, offset);
+      passage = span && passageOf(id, text, span);
+    }
+    const shown = passage && rangeOf(passage, texts)?.getBoundingClientRect();
+    if (!passage || !shown) return undefined;
+    // Frame coordinates start at the frame; the menu lives in the window.
+    const origin = frame.element.getBoundingClientRect();
+    const left = Math.max(0, shown.left);
+    const box = {
+      x: origin.left + left,
+      y: origin.top + shown.top,
+      width: Math.min(frame.width, shown.right) - left,
+      height: shown.height,
+    };
+    // The keyboard's menu key reports no useful point.
+    const point =
+      offset === undefined && !event.clientX && !event.clientY
+        ? { x: box.x, y: box.y + box.height }
+        : { x: origin.left + event.clientX, y: origin.top + event.clientY };
+    return { point, box, passage, ...(existing && { existing }) };
+  }
 
   sources() {
     return this.frames.map((frame) => ({
@@ -96,7 +223,7 @@ export class EpubLayout implements PageLayout {
     if (!span) return;
     selectRange(frame.doc, span.start, span.end);
     // Wrapping split text nodes; offsets stay valid and the walk is rebuilt.
-    frame.nodes = textNodes(frame.doc);
+    this.remap(frame);
     const anchor: TextAnchor = {
       section: frame.id,
       offset: span.start,
@@ -111,7 +238,7 @@ export class EpubLayout implements PageLayout {
     if (!frame) throw new Error("The narrated page is no longer available.");
     highlightRange(frame.doc, chunk.start, chunk.end);
     // Wrapping split text nodes; offsets stay valid and the walk is rebuilt.
-    frame.nodes = textNodes(frame.doc);
+    this.remap(frame);
     return this.restore({
       section: chunk.section,
       offset: chunk.start,
@@ -274,6 +401,12 @@ export class EpubLayout implements PageLayout {
       rtl: doc.documentElement.dir === "rtl" || doc.body.dir === "rtl",
       style,
     };
+    doc.addEventListener("contextmenu", (event) => {
+      // The web view's own menu would offer to reload the app.
+      event.preventDefault();
+      const hit = this.passageAt(frame, event);
+      if (hit) this.options.onPassage?.(hit);
+    });
     this.overridePublisherStyles(frame);
     return frame;
   }
@@ -311,6 +444,7 @@ export class EpubLayout implements PageLayout {
     // Both marks can be on the page at once: only the spoken sentence is filled,
     // the saved one is underlined.
     frame.style.textContent += `mark{color:inherit!important}mark.tale-speaking{background:${spoken}!important;border-radius:2px}mark.tale-selected{background:transparent!important;text-decoration:underline 2px ${line}!important;text-underline-offset:.25em!important}`;
+    frame.style.textContent += highlightRules((role) => host.getPropertyValue(role).trim());
     const root = frame.doc.documentElement;
     root.style.setProperty("font-size", `${font}px`, "important");
     root.style.setProperty("color", color, "important");
@@ -352,7 +486,7 @@ export class EpubLayout implements PageLayout {
     if (this.destroyed) throw new Error("Reader closed during layout.");
     for (const frame of frames) {
       clearHighlight(frame.doc);
-      frame.nodes = textNodes(frame.doc);
+      this.remap(frame);
       frame.pages = Math.max(1, Math.ceil((frame.doc.body.scrollWidth + GAP - 1) / frame.stride));
       if (frame.pages > 10000) throw new Error("The EPUB section exceeds the reader page limit.");
       frame.anchors = new Array(frame.pages);
@@ -445,7 +579,7 @@ export class EpubLayout implements PageLayout {
         const span = sentenceSpanAt(frame.doc, frame.id, anchor.offset);
         if (span?.start === anchor.offset) {
           selectRange(frame.doc, span.start, span.end);
-          frame.nodes = textNodes(frame.doc);
+          this.remap(frame);
         }
       }
       let offset = 0;
