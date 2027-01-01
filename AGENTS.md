@@ -20,6 +20,7 @@ ReadEra-style desktop reader. EPUB/PDF import and a hash-identified SQLite libra
 - `Narration` (`src-tauri/src/narration.rs`) owns the audio queue. Commands pass a `Control` to `accept`, which records start order and pause intent without blocking, then to `run` on the blocking pool; keep ordering rules inside it, not in commands. Tests start sessions with an injected output, without a device.
 - Synthesized sentences are reused from a 64 MiB in-memory `AudioCache` owned by `Narration`. Anything that changes how a sentence sounds belongs in `Sound` (`src-tauri/src/audio/mod.rs`), which the queue, the cache key, and synthesis share; call `AudioCache::invalidate` when installed voice files change.
 - `src-tauri/src/tts/enhance.rs` runs on the synthesis thread and must keep a sentence's exact length.
+- Volume up to 100% is rodio's; the part over it is applied by `src-tauri/src/audio/amplify.rs` inside the queued source, which holds peaks under `CEILING`. Its peaks are followed when a sentence is appended: the audio callback must not allocate or wait. `Narration` enforces the stored volume limit.
 - Show an optimistic status before sending the command: a cached sentence can start before the command returns. `src/audio/transport.ts` owns this and all playback command ordering, without Solid; `createNarration` adds signals, readers, voices, and settings. Send playback commands only through the transport.
 - Map every chunk to a stable DOM range so the active sentence highlights during playback and reading position restores to the exact sentence.
 

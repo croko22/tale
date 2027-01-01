@@ -879,7 +879,7 @@ fn invalid_volumes_are_rejected_without_changing_playback() {
     h.queue.load(utterances(2), 0).unwrap();
     let (generation, _) = h.expect_started();
     let before = h.queue.control_generation().unwrap();
-    for invalid in [-0.01_f32, 1.01, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+    for invalid in [-0.01_f32, 2.01, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
         let result = h.queue.set_volume(invalid);
         assert!(
             matches!(&result, Err(AppError::Validation(_))),

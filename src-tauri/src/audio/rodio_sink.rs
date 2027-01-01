@@ -13,6 +13,7 @@ use rodio::{
     stream::MixerDeviceSink,
 };
 
+use super::amplify::{Amplifier, Boost};
 use super::{AudioSink, PcmBuffer, PlaybackKey, SinkNotifier};
 use crate::error::AppError;
 
@@ -146,7 +147,10 @@ pub struct RodioSink {
     /// backend thread retries without pause and occupies a whole CPU core.
     stream: Option<MixerDeviceSink>,
     notifier: SinkNotifier,
+    /// Volume up to 100%, which the player applies.
     volume: f32,
+    /// Volume over 100%, which the queued sentences apply themselves.
+    boost: Boost,
 }
 
 impl RodioSink {
@@ -162,6 +166,7 @@ impl RodioSink {
             stream: Some(device.stream),
             notifier,
             volume: 1.0,
+            boost: Boost::new(),
         }
     }
 }
@@ -172,6 +177,13 @@ impl AudioSink for RodioSink {
         let rate = SampleRate::new(buffer.sample_rate).unwrap_or(SampleRate::MIN);
         let source = Notifying {
             inner: Shared {
+                amplifier: Amplifier::new(
+                    self.boost.clone(),
+                    &buffer.samples,
+                    usize::from(channels.get()),
+                    rate.get(),
+                ),
+                gain: 1.0,
                 samples: buffer.samples,
                 position: 0,
                 channels,
@@ -206,8 +218,9 @@ impl AudioSink for RodioSink {
     }
 
     fn set_volume(&mut self, volume: f32) {
-        self.volume = volume;
-        self.player.set_volume(volume);
+        self.volume = volume.min(1.0);
+        self.boost.set(volume);
+        self.player.set_volume(self.volume);
     }
 
     fn close(&mut self) {
@@ -219,6 +232,9 @@ impl AudioSink for RodioSink {
 /// copy them.
 struct Shared {
     samples: Arc<[f32]>,
+    amplifier: Amplifier,
+    /// Gain of the frame that is playing.
+    gain: f32,
     position: usize,
     channels: ChannelCount,
     rate: SampleRate,
@@ -229,8 +245,12 @@ impl Iterator for Shared {
 
     fn next(&mut self) -> Option<Self::Item> {
         let sample = self.samples.get(self.position).copied()?;
+        let channels = usize::from(self.channels.get());
+        if self.position.is_multiple_of(channels) {
+            self.gain = self.amplifier.advance(self.position / channels);
+        }
         self.position += 1;
-        Some(sample)
+        Some(sample * self.gain)
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
@@ -338,6 +358,7 @@ mod tests {
             stream: None,
             notifier: SinkNotifier(messages),
             volume: 1.0,
+            boost: Boost::new(),
         };
         (sink, output, inbox)
     }
@@ -423,6 +444,37 @@ mod tests {
             (sink.player.volume() - 0.4).abs() < f32::EPSILON,
             "clear reset the player to full volume"
         );
+    }
+
+    /// Loudest sample heard after `volume` is set while a tone plays.
+    fn loudest_at(volume: f32) -> f32 {
+        let (mut sink, mut output, _inbox) = detached_sink();
+        append_tone(&mut sink, 0);
+        sink.set_volume(volume);
+        append_tone(&mut sink, 1);
+        (0..1_000)
+            .filter_map(|_| output.next())
+            .skip(100)
+            .fold(0.0_f32, f32::max)
+    }
+
+    #[test]
+    fn volume_over_full_amplifies_up_to_the_ceiling() {
+        // The tone is at 0.5, so 200% would reach 1.0 without the limiter.
+        for (volume, expected) in [(0.5, 0.25), (1.0, 0.5), (1.5, 0.75), (2.0, 0.891)] {
+            let heard = loudest_at(volume);
+            assert!((heard - expected).abs() < 0.001, "{volume}: {heard}");
+        }
+    }
+
+    #[test]
+    fn clearing_keeps_a_volume_over_full() {
+        let (mut sink, mut output, _inbox) = detached_sink();
+        sink.set_volume(1.5);
+        sink.clear();
+        append_tone(&mut sink, 0);
+        let heard = (0..1_000).filter_map(|_| output.next()).fold(0.0, f32::max);
+        assert!((heard - 0.75).abs() < 0.001, "{heard}");
     }
 
     #[test]

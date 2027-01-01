@@ -777,6 +777,20 @@ fn setting_volume_applies_to_the_live_queue_and_persists() {
 }
 
 #[test]
+fn lowering_the_volume_limit_turns_down_what_is_playing() {
+    let it = integration();
+    let generation = it.generation();
+    it.narration.set_volume_limit(2.0).unwrap();
+    it.narration.set_volume(2.0).unwrap();
+    it.narration.set_volume_limit(1.5).unwrap();
+    assert_eq!(it.generation(), generation, "a limit restarted playback");
+    let state = it.state.lock().unwrap();
+    assert!((state.volume - 1.5).abs() < EPS);
+    // Raising the limit, and a limit over the volume, leave playback alone.
+    assert_eq!(state.volume_changes, 2);
+}
+
+#[test]
 fn setting_enhancement_restarts_the_current_sentence_and_persists() {
     let it = integration();
     let before = it.next_append().generation;

@@ -37,7 +37,7 @@ const ATTACK_SECONDS: f64 = 0.010;
 /// Longer than a pitch period and near a syllable, so the gain does not pump.
 const RELEASE_SECONDS: f64 = 0.150;
 /// -1 dBFS, the headroom EBU R128 asks for.
-const CEILING: f32 = 0.891_250_9;
+pub(crate) const CEILING: f32 = 0.891_250_9;
 /// How early the limiter starts turning down before a peak.
 const LOOKAHEAD_SECONDS: f64 = 0.005;
 /// How fast the limiter lets go after a peak.

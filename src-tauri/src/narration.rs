@@ -19,8 +19,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::audio::{
-    AudioCache, AudioQueue, AudioSink, AudioState, PlaybackEvent, QueueLimits, SinkNotifier, Sound,
-    Utterance, VoiceSettings, validate_volume,
+    AudioCache, AudioQueue, AudioSink, AudioState, MAX_VOLUME, PlaybackEvent, QueueLimits,
+    SinkNotifier, Sound, Utterance, VoiceSettings, validate_volume,
 };
 use crate::document::SentenceLocator;
 use crate::error::AppError;
@@ -37,6 +37,9 @@ const VOICE_SETTING_KEY: &str = "voice.id";
 const RATE_SETTING_KEY: &str = "voice.rate";
 const VOLUME_SETTING_KEY: &str = "voice.volume";
 const DEFAULT_VOLUME: f32 = 1.0;
+const VOLUME_LIMIT_SETTING_KEY: &str = "voice.volume_limit";
+/// How far the volume can be allowed to go; the first one is the default.
+const VOLUME_LIMITS: [f32; 3] = [1.0, 1.5, MAX_VOLUME];
 const ENHANCE_SETTING_KEY: &str = "voice.enhance";
 
 const FAVORITE_VOICES_SETTING_KEY: &str = "voice.favorites";
@@ -80,8 +83,10 @@ pub struct StoredVoiceSettings {
     pub voice: Option<String>,
     /// Speaking-rate multiplier.
     pub rate: Option<f32>,
-    /// Playback volume between 0.0 and 1.0.
+    /// Playback volume between 0.0 and the limit.
     pub volume: Option<f32>,
+    /// Loudest volume the user allows: 1.0, 1.5, or 2.0.
+    pub volume_limit: Option<f32>,
     /// Whether synthesized speech is enhanced; on unless turned off.
     pub enhance: Option<bool>,
 }
@@ -90,8 +95,24 @@ pub struct StoredVoiceSettings {
 fn parse_volume(value: Option<&str>) -> f32 {
     value
         .and_then(|value| value.parse::<f32>().ok())
-        .filter(|volume| volume.is_finite() && (0.0..=1.0).contains(volume))
+        .filter(|volume| (0.0..=MAX_VOLUME).contains(volume))
         .unwrap_or(DEFAULT_VOLUME)
+}
+
+/// Parses a stored volume limit, falling back to the lowest when missing or invalid.
+fn parse_volume_limit(value: Option<&str>) -> f32 {
+    value
+        .and_then(|value| value.parse().ok())
+        .filter(|limit| VOLUME_LIMITS.contains(limit))
+        .unwrap_or(VOLUME_LIMITS[0])
+}
+
+/// Reads the volume limit, and the volume it bounds.
+fn stored_volume(connection: &rusqlite::Connection) -> Result<(f32, f32), AppError> {
+    let limit = db::setting(connection, VOLUME_LIMIT_SETTING_KEY)?;
+    let limit = parse_volume_limit(limit.as_deref());
+    let volume = db::setting(connection, VOLUME_SETTING_KEY)?;
+    Ok((limit, parse_volume(volume.as_deref()).min(limit)))
 }
 
 /// Enhancement is on unless it was explicitly turned off.
@@ -537,27 +558,26 @@ impl Narration {
             let rate = crate::infra::db::setting(connection, RATE_SETTING_KEY)?
                 .and_then(|value| value.parse::<f32>().ok())
                 .filter(|rate| rate.is_finite());
-            let volume = crate::infra::db::setting(connection, VOLUME_SETTING_KEY)?;
+            let (volume_limit, volume) = stored_volume(connection)?;
             let enhance = crate::infra::db::setting(connection, ENHANCE_SETTING_KEY)?;
             Ok(StoredVoiceSettings {
                 voice,
                 rate,
-                volume: Some(parse_volume(volume.as_deref())),
+                volume: Some(volume),
+                volume_limit: Some(volume_limit),
                 enhance: Some(parse_enhancement(enhance.as_deref())),
             })
         })
     }
 
     /// Reads the persisted playback volume, defaulting to full volume when
-    /// missing or invalid.
+    /// missing or invalid, and never over the volume limit.
     ///
     /// # Errors
     /// Returns database errors.
     pub fn volume(&self) -> Result<f32, AppError> {
-        self.database.with(|connection| {
-            let value = crate::infra::db::setting(connection, VOLUME_SETTING_KEY)?;
-            Ok(parse_volume(value.as_deref()))
-        })
+        self.database
+            .with(|connection| Ok(stored_volume(connection)?.1))
     }
 
     /// Persists the selected catalog voice and speaking rate.
@@ -574,16 +594,61 @@ impl Narration {
         })
     }
 
-    /// Persists the playback volume, rejecting values outside `0.0..=1.0`.
+    /// Persists the playback volume, rejecting values over the volume limit.
     ///
     /// # Errors
     /// Returns validation errors for an out-of-range or non-finite volume, and
     /// database errors when the write fails.
     pub fn save_volume(&self, volume: f32) -> Result<(), AppError> {
-        validate_volume(volume)?;
+        self.check_volume(volume)?;
         self.database.with(|connection| {
             crate::infra::db::set_setting(connection, VOLUME_SETTING_KEY, &volume.to_string())
         })
+    }
+
+    /// Rejects a volume that is not a number from zero to the volume limit.
+    fn check_volume(&self, volume: f32) -> Result<(), AppError> {
+        validate_volume(volume)?;
+        let (limit, _) = self.database.with(|connection| stored_volume(connection))?;
+        if volume > limit {
+            return Err(AppError::Validation(format!(
+                "the volume limit is {}%",
+                limit * 100.0
+            )));
+        }
+        Ok(())
+    }
+
+    /// Persists how far the volume goes, and lowers a louder volume to it, live
+    /// and stored.
+    ///
+    /// # Errors
+    /// Returns validation errors for a limit that is not offered, database
+    /// errors, and queue control errors.
+    pub fn set_volume_limit(&self, limit: f32) -> Result<(), AppError> {
+        if !VOLUME_LIMITS.contains(&limit) {
+            return Err(AppError::Validation(format!(
+                "the volume limit must be one of {VOLUME_LIMITS:?}"
+            )));
+        }
+        // As for the volume, a start in progress reads the stored value.
+        let _operation = self.operation()?;
+        let lowered = self.database.with(|connection| {
+            // Both or neither: a volume over its limit must not stay stored.
+            let transaction = connection.transaction()?;
+            let (_, volume) = stored_volume(&transaction)?;
+            db::set_setting(&transaction, VOLUME_LIMIT_SETTING_KEY, &limit.to_string())?;
+            let lowered = volume > limit;
+            if lowered {
+                db::set_setting(&transaction, VOLUME_SETTING_KEY, &limit.to_string())?;
+            }
+            transaction.commit()?;
+            Ok(lowered)
+        })?;
+        if lowered && self.audio.has_queue() {
+            self.audio.with_queue(|queue| queue.set_volume(limit))?;
+        }
+        Ok(())
     }
 
     /// Applies `volume` to the live queue when one exists and persists it.
@@ -595,10 +660,10 @@ impl Narration {
     /// Returns validation errors for an out-of-range or non-finite volume,
     /// queue control errors, and database errors when the write fails.
     pub fn set_volume(&self, volume: f32) -> Result<(), AppError> {
-        validate_volume(volume)?;
         // A start in progress reads the stored volume for its new queue, so the
         // change must land wholly before or after it.
         let _operation = self.operation()?;
+        self.check_volume(volume)?;
         if self.audio.has_queue() {
             self.audio.with_queue(|queue| queue.set_volume(volume))?;
         }
@@ -1236,6 +1301,73 @@ mod tests {
                 "{bad}"
             );
         }
+    }
+
+    #[test]
+    fn the_volume_limit_starts_at_full_volume_and_survives_reopening() {
+        let scratch = tempfile::tempdir().unwrap();
+        {
+            let (database, narration) = narration_at(scratch.path());
+            for bad in ["", "0.5", "1.2", "3", "NaN", "loud"] {
+                database
+                    .with(|connection| db::set_setting(connection, "voice.volume_limit", bad))
+                    .unwrap();
+                let stored = narration.voice_settings().unwrap();
+                assert_eq!(stored.volume_limit, Some(1.0), "{bad}");
+            }
+            assert!(narration.save_volume(1.5).is_err());
+            narration.set_volume_limit(2.0).unwrap();
+            // A higher limit alone changes nothing that is heard.
+            assert_eq!(narration.volume().unwrap(), 1.0);
+            narration.save_volume(1.75).unwrap();
+        }
+        let (_database, reopened) = narration_at(scratch.path());
+        let stored = reopened.voice_settings().unwrap();
+        assert_eq!(
+            (stored.volume, stored.volume_limit),
+            (Some(1.75), Some(2.0))
+        );
+    }
+
+    #[test]
+    fn lowering_the_limit_lowers_a_louder_volume_for_good() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (_database, narration) = narration_at(scratch.path());
+        narration.set_volume_limit(2.0).unwrap();
+        narration.save_volume(1.8).unwrap();
+        narration.set_volume_limit(1.5).unwrap();
+        assert_eq!(narration.volume().unwrap(), 1.5);
+        narration.set_volume_limit(2.0).unwrap();
+        assert_eq!(narration.volume().unwrap(), 1.5);
+        narration.save_volume(0.4).unwrap();
+        narration.set_volume_limit(1.0).unwrap();
+        assert_eq!(narration.volume().unwrap(), 0.4);
+    }
+
+    #[test]
+    fn a_limit_that_is_not_offered_or_cannot_be_saved_changes_nothing() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (database, narration) = narration_at(scratch.path());
+        narration.set_volume_limit(2.0).unwrap();
+        narration.save_volume(1.8).unwrap();
+        for bad in [0.0, 0.5, 1.2, 2.5, f32::NAN, f32::INFINITY] {
+            let result = narration.set_volume_limit(bad);
+            assert!(matches!(result, Err(AppError::Validation(_))), "{bad}");
+        }
+        // Refuse only the second write, the volume: the limit must go back too.
+        database
+            .with(|connection| {
+                connection.execute_batch(
+                    "CREATE TRIGGER refuse BEFORE UPDATE ON settings
+                     WHEN new.key = 'voice.volume'
+                     BEGIN SELECT RAISE(ABORT, 'refused'); END;",
+                )?;
+                Ok(())
+            })
+            .unwrap();
+        assert!(narration.set_volume_limit(1.0).is_err());
+        let stored = narration.voice_settings().unwrap();
+        assert_eq!((stored.volume, stored.volume_limit), (Some(1.8), Some(2.0)));
     }
 
     #[test]
