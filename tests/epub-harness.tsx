@@ -11,6 +11,7 @@ import { EpubLayout } from "../src/epub/layout";
 import type { EpubGateway, PageState } from "../src/epub/session";
 import { EpubSession } from "../src/epub/session";
 import { createAppearance } from "../src/primitives/createAppearance";
+import { annotationStore } from "./annotation-store";
 import "../src/styles/index.css";
 import "../src/epub/reader.css";
 
@@ -35,6 +36,7 @@ const saves: Parameters<EpubGateway["save"]>[] = [];
 let session: EpubSession;
 let state: PageState;
 let narration: NarrationController | undefined;
+const annotations = annotationStore();
 const narrationStarts: Parameters<NarrationGateway["start"]>[0][] = [];
 const stage = document.createElement("div");
 stage.style.cssText = "position:relative;width:600px;height:500px;overflow:hidden";
@@ -92,6 +94,7 @@ function installTauri() {
           return book;
         }
         if (command === "flush_progress") return null;
+        if (command in annotations.commands) return annotations.run(command, args);
         throw new Error(`Unexpected command ${command}`);
       },
     },
@@ -99,6 +102,7 @@ function installTauri() {
 }
 const harness = {
   saves,
+  annotations,
   async open(progress = book.progress) {
     session = new EpubSession(gateway(), () => new EpubLayout(stage));
     state = await session.open({ ...book, progress }, "light", 18);
@@ -156,6 +160,7 @@ const harness = {
       document.body,
     );
   },
+  loadVoices: () => narration?.loadProviders(),
   narrationStatus: () => narration?.status(),
   narrationBookId: () => narration?.book()?.id,
   narrationStarts: () => narrationStarts.length,

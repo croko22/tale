@@ -1,4 +1,6 @@
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { AnnotationMenu, type PassageRequest } from "../annotations/AnnotationMenu";
+import { createAnnotations } from "../annotations/createAnnotations";
 import { chunkAt } from "../audio/chunks";
 import type { NarrationController } from "../audio/narration";
 import { visiblePage } from "../audio/visible-page";
@@ -9,7 +11,7 @@ import { ViewControls } from "../components/ui/ViewControls";
 import { errorMessage } from "../library";
 import { type Appearance, forwardShortcut } from "../primitives/createAppearance";
 import type { TextAnchor } from "./document";
-import { EpubLayout } from "./layout";
+import { EpubLayout, type PassageHit } from "./layout";
 import { keyboardTurn } from "./page-turn";
 import { EpubSession, type PageState } from "./session";
 import "./reader.css";
@@ -38,6 +40,9 @@ export function EpubReader(props: {
   const [appliedFont, setAppliedFont] = createSignal(font());
   const [busy, setBusy] = createSignal(true);
   const [error, setError] = createSignal("");
+  const annotations = createAnnotations(props.book.id);
+  const [request, setRequest] = createSignal<PassageRequest>();
+  let layout: EpubLayout | undefined;
   const [selection, setSelection] = createSignal<number>();
   let detachNarration: (() => void) | undefined;
   let observer: ResizeObserver | undefined;
@@ -53,7 +58,13 @@ export function EpubReader(props: {
     },
     () => {
       if (!viewport) throw new Error("The reading viewport is not available.");
-      return new EpubLayout(viewport, { onInteract: dismissPopovers, onKey: forwardShortcut });
+      layout = new EpubLayout(viewport, {
+        onInteract: dismissPopovers,
+        onKey: forwardShortcut,
+        onPassage: openPassage,
+      });
+      layout.annotate(annotations.items());
+      return layout;
     },
     {
       showPage: (state) => {
@@ -68,6 +79,26 @@ export function EpubReader(props: {
       clearError: () => setError(""),
     },
   );
+
+  createEffect(() => {
+    // Read before the layout exists, or the effect would never run again.
+    const items = annotations.items();
+    const target = request()?.passage;
+    layout?.annotate(items, target);
+  });
+
+  /** Opens the passage menu, with narration once the whole book can be played. */
+  function openPassage(hit: PassageHit) {
+    const chunks = session.chunks();
+    const at = chunkAt(chunks, hit.passage.section, hit.passage.start);
+    setRequest({
+      ...hit,
+      listen:
+        props.narration && chunks.length ? () => void props.narration?.readFromHere(at) : undefined,
+      deselect: () => layout?.deselect(),
+      focus: () => layout?.activeFrame(),
+    });
+  }
 
   createEffect(() => {
     // Ownership follows actual playback for this book, never mere attachment:
@@ -214,6 +245,20 @@ export function EpubReader(props: {
           {error()}
         </p>
       </Show>
+      <Show when={!request() && annotations.error()}>
+        <p class="epub-error" role="alert">
+          {annotations.error()}
+        </p>
+      </Show>
+      <Show when={request()} keyed>
+        {(open) => (
+          <AnnotationMenu
+            request={open}
+            annotations={annotations}
+            onClose={() => setRequest(undefined)}
+          />
+        )}
+      </Show>
       <Show when={busy()}>
         <p class="epub-status" role="status">
           {page() ? "Updating pages…" : "Opening and paginating the EPUB…"}
@@ -222,7 +267,8 @@ export function EpubReader(props: {
       <p id="epub-navigation-help" class="epub-navigation-help">
         Click a sentence to select it{props.narration ? "; Play starts there" : ""}. Click the left
         or right half of the page or its side margin to turn. Use Left/Right arrows or Page Up/Page
-        Down on the keyboard. Select text by dragging.
+        Down on the keyboard. Select text by dragging. Right-click text to highlight it or add a
+        note.
       </p>
       <div class="epub-page-area">
         <button

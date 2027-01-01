@@ -201,3 +201,26 @@
   height: 0;
   display: none;
 }
+
+/* Saved highlights and notes, and the passage an open menu acts on. */
+.pdf-page .textLayer ::highlight(tale-yellow) {
+  background-color: var(--mark-yellow);
+}
+.pdf-page .textLayer ::highlight(tale-green) {
+  background-color: var(--mark-green);
+}
+.pdf-page .textLayer ::highlight(tale-blue) {
+  background-color: var(--mark-blue);
+}
+.pdf-page .textLayer ::highlight(tale-pink) {
+  background-color: var(--mark-pink);
+}
+.pdf-page .textLayer ::highlight(tale-purple) {
+  background-color: var(--mark-purple);
+}
+.pdf-page .textLayer ::highlight(tale-target) {
+  background-color: var(--mark-target);
+}
+.pdf-page .textLayer ::highlight(tale-note) {
+  text-decoration: underline dotted 2px var(--ink-soft);
+}

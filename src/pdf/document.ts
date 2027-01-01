@@ -11,7 +11,7 @@ import type { PdfPageRun } from "./legacy-position";
 import { isDeepCanvas } from "./page-tone";
 import { type Picture, paintPhotos, photosOf, picturesOf, placeImages } from "./photos";
 import { pdfJsResourceOptions } from "./resources";
-import { pdfPageSentences } from "./sentence-map";
+import { type PdfPageSource, pdfPageSentences, pdfPageSource } from "./sentence-map";
 import { softMaskOptions } from "./soft-masks";
 import type { PdfSentenceRange } from "./text-runs";
 
@@ -33,6 +33,8 @@ export type PdfPageRender = {
   hasText: boolean;
   /** Sentences mapped from PDF.js text items, before zoom or CSS layout. */
   sentences: PdfSentenceRange[];
+  /** Text of the page, in the offsets the sentences use. */
+  source: PdfPageSource;
 };
 
 export type OpenPdfOptions = {
@@ -367,6 +369,7 @@ export class PdfDocumentSession {
         outputScale,
         hasText,
         sentences,
+        source: pdfPageSource(runs),
       };
     } catch (cause) {
       if (active.cancelled || isCancellation(cause)) return null;

@@ -34,6 +34,7 @@ The [user guide](docs/alpha.md) covers checksums, reader controls, voices, and w
 - **Reads EPUBs and PDFs.** EPUBs reflow to your window and text size; PDFs keep their original layout.
 - **Reads aloud.** Start from any sentence, at 0.75x to 2.5x speed.
 - **Offers several voices.** Piper has English and Spanish voices, from 27 to 116 MB each. Kokoro adds eleven English voices in one 320 MB download.
+- **Highlights and notes.** Right-click any text in an EPUB or PDF to color it or write a note.
 - **Remembers your place.** Every imported book reopens where you stopped.
 - **Keeps a library.** Search, favorites, reading status, covers, and a trash that leaves your files untouched.
 - **Fits your eyes.** Dark, light, and sepia themes, which PDF pages can follow, plus full screen.

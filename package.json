@@ -24,6 +24,7 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@ark-ui/solid": "5.40.3",
     "@tauri-apps/api": "^2",
     "dompurify": "3.4.17",
     "foliate-js": "https://codeload.github.com/johnfactotum/foliate-js/tar.gz/78914aef4466eb960965702401634c2cb348e9b1",

@@ -6,7 +6,7 @@ ReadEra-style desktop reader. EPUB/PDF import and a hash-identified SQLite libra
 
 - Tauri v2 + Rust backend. Keep the installer and idle RAM small; no Chromium/Node shell.
 - SolidJS + TypeScript + Vite. This is Solid, not React: use `createSignal`/`createStore` and `<Show>`/`<For>`; no React hooks or VDOM patterns.
-- TailwindCSS + shadcn/ui are intended but not installed. There is no `tailwind.config` and no component library; styles are plain CSS under `src/styles/` (entry `src/styles/index.css`), with reader chrome in `src/ui/reader.css`.
+- TailwindCSS + shadcn/ui are intended but not installed. There is no `tailwind.config` and no styled component library; `@ark-ui/solid` supplies unstyled, accessible behavior for the reader's context menu and note box (Kobalte 2 needs Solid 2); styles are plain CSS under `src/styles/` (entry `src/styles/index.css`), with reader chrome in `src/ui/reader.css`.
 - foliate-js supports the structured EPUB reader. PDF pages render with PDF.js and a selectable text layer, falling back to Rust text extraction when the source is rejected or PDF.js cannot initialize. Sentence highlighting uses stable text ranges.
 - TTS providers behind one `TtsEngine` interface: the local Piper engine uses `sherpa-onnx` behind the `neural-tts` feature; the Kokoro `sherpa-onnx` provider sits behind the same feature, and no OS-voice or cloud provider is implemented. Both are `LocalModel` adapters of `LocalEngine` (`src-tauri/src/tts/local.rs`), which owns request checks, cancellation, runtime reloads, tempo, and trimming; a new local engine adds only an adapter and a module of pinned catalog entries beside `src-tauri/src/voices/piper.rs` and `kokoro.rs`.
 - SQLite (`rusqlite`) in Rust stores library and progress data. Do not store durable reading state in localStorage/IndexedDB.
@@ -66,7 +66,7 @@ ReadEra-style desktop reader. EPUB/PDF import and a hash-identified SQLite libra
 
 ## Layout
 
-- `src/` — Solid app. `App.tsx` composes the shell; `components/` holds feature views, `primitives/` reactive helpers, `epub/` the structured reader, `styles/` the stylesheets, `samples.ts` the separate preview content, and `bindings.ts` generated IPC types.
+- `src/` — Solid app. `App.tsx` composes the shell; `components/` holds feature views, `primitives/` reactive helpers, `epub/` the structured reader, `annotations/` highlights and notes for both readers (painted with the CSS Custom Highlight API, never by changing the page's DOM), `styles/` the stylesheets, `samples.ts` the separate preview content, and `bindings.ts` generated IPC types.
 - `src-tauri/src/` — `app.rs` wires Tauri; `commands/` exposes IPC; `library/` contains use cases; `infra/` contains SQLite and document adapters; `progress/`, `document/`, `tts/`, and `audio/` contain reading and playback infrastructure.
 - `src-tauri/benches/`, `src-tauri/src/snapshots/` — Criterion benchmark and insta snapshots.
 - `.github/workflows/` — `ci.yml` (quality gate) and `release.yml` (multi-OS draft release).

@@ -8,6 +8,8 @@
  * the language segmenter and DOM text nodes.
  */
 
+import type { PlacedText } from "../annotations/passage";
+import type { PdfPageSource } from "./sentence-map";
 import type { PdfSentenceRange } from "./text-runs";
 
 /** Class carried by every visible sentence mark. */
@@ -25,6 +27,27 @@ function textNodesOf(root: Node): Text[] {
     nodes.push(node as Text);
   }
   return nodes;
+}
+
+/** Puts the text nodes of a rendered page at their offsets in the page text. */
+export function placePdfText(container: HTMLElement, source: PdfPageSource): PlacedText[] {
+  const elements = new Map(
+    Array.from(container.querySelectorAll<HTMLElement>("[data-pdf-item]"), (element) => [
+      Number(element.dataset.pdfItem),
+      element,
+    ]),
+  );
+  return source.runs.flatMap(({ item, start, end }) => {
+    const element = elements.get(item);
+    // A layer that does not show the item as extracted cannot be addressed.
+    if (!element || element.textContent?.length !== end - start) return [];
+    let at = start;
+    return textNodesOf(element).map((node) => {
+      const placed = { node, start: at };
+      at += node.length;
+      return placed;
+    });
+  });
 }
 
 /** Wraps `[start, end)` of one item element in marks, splitting text nodes. */

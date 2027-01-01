@@ -22,6 +22,8 @@ const paths = {
   appearance: "M3 18 8 6l5 12M4.7 14h6.6M21 18v-7M21 14.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z",
   expand: "M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5",
   shrink: "M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5",
+  note: "M5 4h14v11l-5 5H5V4Zm14 11h-5v5M9 9h6M9 13h3",
+  copy: "M9 9h11v11H9V9ZM5 15H4V4h11v1",
   trash: "M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3",
 } as const;
 

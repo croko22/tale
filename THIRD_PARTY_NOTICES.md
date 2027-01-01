@@ -2,7 +2,8 @@
 
 Tale's own source is MIT licensed (`LICENSE`). A narrated Linux or Windows build
 additionally includes the components below, and the PDF reader bundles the
-frontend dependency recorded under “Bundled frontend dependency: PDF.js”. This
+frontend dependency recorded under “Bundled frontend dependency: PDF.js”. The
+reader's menus bundle “Bundled frontend dependency: Ark UI”. This
 file records the exact source each one came from; it is not a legal opinion.
 
 ## Linked native runtime
@@ -84,6 +85,17 @@ only the browser build, so neither is part of the shipped application; they
 are present in `bun.lock` because a plain `bun install --frozen-lockfile`
 resolves the package's optional metadata. They are not native runtime
 dependencies of Tale.
+
+## Bundled frontend dependency: Ark UI
+
+The reader's context menu and note box use Ark UI, pinned in `package.json` and
+`bun.lock`. Each package carries its full license text in its `LICENSE` file.
+
+| Component | License |
+| --- | --- |
+| @ark-ui/solid 5.40.3 | MIT, Copyright (c) 2024 Chakra UI |
+| Zag (`@zag-js/*`) 1.49.2 | MIT, Copyright (c) 2021 Chakra UI |
+| Floating UI (`@floating-ui/*`) | MIT, Copyright (c) 2021-present Floating UI contributors |
 
 ## Other Rust dependencies
 

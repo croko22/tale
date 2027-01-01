@@ -15,6 +15,7 @@ import type { PdfSourceGateway } from "../src/pdf/gateway";
 import { PdfReader } from "../src/pdf/PdfReader";
 import { createAppearance } from "../src/primitives/createAppearance";
 import { createReader, type ReaderGateway } from "../src/reader";
+import { annotationStore } from "./annotation-store";
 import "../src/styles/index.css";
 import "../src/pdf/pdf.css";
 
@@ -100,6 +101,13 @@ const readerGateway: ReaderGateway = {
     events.push("flush");
   },
 };
+
+const annotations = annotationStore();
+Object.assign(window, {
+  __TAURI_INTERNALS__: {
+    invoke: async (command: string, args: unknown) => annotations.run(command, args),
+  },
+});
 
 const reader = createReader(readerGateway);
 await reader.open(book);
@@ -212,6 +220,7 @@ Object.assign(window, {
     mode,
     hash: FIXTURE_HASH,
     progressCalls,
+    annotations,
     events,
     close,
     setWorkspaceWidth,
