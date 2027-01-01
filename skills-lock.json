@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "skills": {
+    "solidjs": {
+      "source": "suryavirkapur/skills",
+      "sourceType": "github",
+      "skillPath": "skills/solidjs/SKILL.md",
+      "computedHash": "f02a678466038afa9fa48993695e6cf9c4e3014df962d48b628988f360cc1790",
+      "commit": "c1a61d06a97858d0cee265d8ff583070347cfe87"
+    },
+    "tauri-v2": {
+      "source": "nodnarbnitram/claude-code-extensions",
+      "sourceType": "github",
+      "skillPath": ".claude/skills/tauri-v2/SKILL.md",
+      "computedHash": "785f2858f21d8d6757c136dded755da9ebb16d292391defcb7171e445c03e77d",
+      "commit": "35e7f7deae689e12b94f9c242b8f59efe0f66476"
+    }
+  }
+}

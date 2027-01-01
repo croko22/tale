@@ -1,0 +1,19 @@
+.book-cover.imported-artwork {
+  /* The page is shown whole, so the drawn spine would only mark the space around it. */
+  box-shadow: 0 6px 18px var(--shadow);
+  padding: 0;
+  overflow: hidden;
+}
+
+.book-cover.imported-artwork img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.book-cover.imported-artwork::after {
+  display: none;
+}

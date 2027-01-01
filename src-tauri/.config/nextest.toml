@@ -1,0 +1,13 @@
+[profile.default]
+fail-fast = false
+status-level = "all"
+slow-timeout = { period = "60s", terminate-after = 2 }
+
+# CI profile (`--profile ci`): run every test and write JUnit XML to
+# `target/nextest/ci/junit.xml`. Unset keys inherit from `default`.
+[profile.ci]
+fail-fast = false
+retries = 0
+
+[profile.ci.junit]
+path = "junit.xml"

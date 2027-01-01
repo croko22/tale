@@ -1,0 +1,5 @@
+# Always build the bundled AWS-LC. Its build script otherwise links a system
+# copy when one is installed, which fails to link here and would tie the
+# AppImage to a library other machines do not have.
+[env]
+AWS_LC_SYS_USE_SYSTEM = "0"

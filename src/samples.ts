@@ -1,0 +1,73 @@
+// Public-domain opening excerpts, not imported documents or complete books.
+export const samples = [
+  {
+    id: "pride",
+    title: "Pride and Prejudice",
+    author: "Jane Austen",
+    year: "1813",
+    genre: "Classic fiction",
+    tone: "sage",
+    ornament: "✳",
+    chapter: "Chapter I",
+    sentences: [
+      "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
+      "However little known the feelings or views of such a man may be on his first entering a neighbourhood, this truth is so well fixed in the minds of the surrounding families, that he is considered as the rightful property of some one or other of their daughters.",
+      "“My dear Mr. Bennet,” said his lady to him one day, “have you heard that Netherfield Park is let at last?”",
+      "Mr. Bennet replied that he had not.",
+      "“But it is,” returned she; “for Mrs. Long has just been here, and she told me all about it.”",
+      "Mr. Bennet made no answer.",
+    ],
+  },
+  {
+    id: "alice",
+    title: "Alice’s Adventures in Wonderland",
+    author: "Lewis Carroll",
+    year: "1865",
+    genre: "Fantasy",
+    tone: "rose",
+    ornament: "❋",
+    chapter: "Down the Rabbit-Hole",
+    sentences: [
+      "Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do: once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it, “and what is the use of a book,” thought Alice “without pictures or conversations?”",
+      "So she was considering in her own mind (as well as she could, for the hot day made her feel very sleepy and stupid), whether the pleasure of making a daisy-chain would be worth the trouble of getting up and picking the daisies, when suddenly a White Rabbit with pink eyes ran close by her.",
+      "There was nothing so very remarkable in that; nor did Alice think it so very much out of the way to hear the Rabbit say to itself, “Oh dear! Oh dear! I shall be late!”",
+    ],
+  },
+  {
+    id: "frankenstein",
+    title: "Frankenstein",
+    author: "Mary Shelley",
+    year: "1818",
+    genre: "Gothic fiction",
+    tone: "ink",
+    ornament: "☾",
+    chapter: "Letter I",
+    sentences: [
+      "You will rejoice to hear that no disaster has accompanied the commencement of an enterprise which you have regarded with such evil forebodings.",
+      "I arrived here yesterday, and my first task is to assure my dear sister of my welfare and increasing confidence in the success of my undertaking.",
+      "I am already far north of London, and as I walk in the streets of Petersburgh, I feel a cold northern breeze play upon my cheeks, which braces my nerves and fills me with delight.",
+      "Do you understand this feeling?",
+      "This breeze, which has travelled from the regions towards which I am advancing, gives me a foretaste of those icy climes.",
+    ],
+  },
+  {
+    id: "sherlock",
+    title: "The Adventures of Sherlock Holmes",
+    author: "Arthur Conan Doyle",
+    year: "1892",
+    genre: "Mystery",
+    tone: "ochre",
+    ornament: "✧",
+    chapter: "A Scandal in Bohemia",
+    sentences: [
+      "To Sherlock Holmes she is always the woman.",
+      "I have seldom heard him mention her under any other name.",
+      "In his eyes she eclipses and predominates the whole of her sex.",
+      "It was not that he felt any emotion akin to love for Irene Adler.",
+      "All emotions, and that one particularly, were abhorrent to his cold, precise but admirably balanced mind.",
+      "He was, I take it, the most perfect reasoning and observing machine that the world has seen, but as a lover he would have placed himself in a false position.",
+    ],
+  },
+] as const;
+
+export type SampleBook = (typeof samples)[number];

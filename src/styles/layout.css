@@ -1,0 +1,155 @@
+/* || Shell — app frame and sidebar */
+
+.app-shell {
+  display: flex;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--ink);
+}
+/* Share the effective rail width with fixed workspace chrome, including PlayerBar. */
+.app-shell:has(.sidebar[data-collapsed="true"]) {
+  --sidebar-width: 64px;
+}
+.sidebar {
+  width: var(--sidebar-width);
+  flex: 0 0 var(--sidebar-width);
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  background: var(--sidebar);
+  padding: var(--space-20) var(--space-12);
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--line);
+  transition:
+    width 140ms ease,
+    flex-basis 140ms ease;
+}
+.sidebar[data-collapsed="true"] {
+  padding-inline: var(--space-8);
+}
+/* Full screen with a book open: only the book and its player remain. */
+.app-shell.immersive {
+  --sidebar-width: 0px;
+}
+.immersive > .sidebar {
+  display: none;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10);
+  padding: 0 var(--space-8);
+  margin-bottom: var(--space-32);
+  font: bold 28px / 1 var(--font-book);
+  letter-spacing: -1px;
+}
+.brand-mark {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.brand-dot {
+  color: var(--lamp);
+}
+.sidebar nav {
+  display: grid;
+  gap: var(--space-2);
+}
+.nav-item,
+.sidebar-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-12);
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  color: var(--ink-soft);
+  font-size: var(--text-m);
+  text-align: left;
+}
+.nav-item:hover,
+.sidebar-toggle:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.nav-item.selected {
+  background: var(--selected);
+  color: var(--ink);
+  font-weight: 600;
+}
+.nav-item.selected > svg {
+  color: var(--accent-ink);
+}
+.nav-count {
+  margin-left: auto;
+  font-size: var(--text-xs);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-faint);
+}
+.sidebar-toggle {
+  margin-top: auto;
+}
+.sidebar[data-collapsed="true"] .sidebar-toggle,
+.sidebar[data-collapsed="true"] .nav-item,
+.sidebar[data-collapsed="true"] .brand {
+  justify-content: center;
+  padding: 0;
+}
+.sidebar-tooltip {
+  position: absolute;
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 10;
+  padding: var(--space-6) var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--raised);
+  color: var(--ink);
+  font-size: var(--text-s);
+  font-weight: 400;
+  white-space: nowrap;
+  box-shadow: 0 4px 16px var(--shadow);
+}
+
+/* || Shell — workspace and top bar */
+
+.workspace {
+  flex: 1;
+  min-width: 0;
+  padding-bottom: 94px;
+  background: var(--canvas);
+  color: var(--ink);
+}
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  min-height: 64px;
+  padding: var(--space-8) var(--space-32);
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-16);
+}
+.library-content {
+  max-width: 1720px;
+  margin: auto;
+  padding: var(--space-32);
+}
+h1 {
+  margin: 0;
+  font: var(--text-2xl) / 1.15 var(--font-book);
+  letter-spacing: -0.5px;
+}
+.topbar h1 {
+  font-size: 24px;
+}

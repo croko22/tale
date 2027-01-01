@@ -1,0 +1,78 @@
+/* || Responsive — desktop-first breakpoints.
+   Desktop-first is deliberate: this is a resizable desktop window, not a phone
+   viewport, so maximum-width queries describe the real constraint. Widths are in
+   scaled pixels, so a zoomed interface reaches a breakpoint in a wider window. */
+
+@media (max-width: 1100px) {
+  :root {
+    --sidebar-width: 200px;
+  }
+  .library-content {
+    padding: var(--space-24);
+  }
+  .topbar {
+    padding-inline: var(--space-24);
+  }
+  .library-title p {
+    display: none;
+  }
+  .search-field input {
+    width: 150px;
+  }
+}
+@media (max-width: 850px) {
+  .topbar:has(.library-tools) {
+    flex-wrap: wrap;
+  }
+  .library-tools {
+    flex: 1;
+  }
+  .search-field {
+    flex: 1;
+  }
+  .search-field input {
+    width: 100%;
+  }
+  .welcome-page {
+    display: none;
+  }
+  .book-shelf.grid {
+    grid-template-columns: repeat(auto-fill, minmax(144px, 1fr));
+    gap: var(--space-24) var(--space-16);
+  }
+}
+@media (max-width: 600px) {
+  /* Sidebar's media-query listener supplies the default rail, while allowing expansion. */
+  .player-bar {
+    padding: var(--space-12) var(--space-16);
+  }
+  .topbar {
+    padding-inline: var(--space-16);
+    gap: var(--space-8);
+  }
+  .library-content {
+    padding: var(--space-16);
+  }
+  .library-tools {
+    flex-wrap: wrap;
+  }
+  .view-switch {
+    display: none;
+  }
+  .welcome-banner,
+  .continue {
+    padding: var(--space-16);
+  }
+  .welcome-copy h2 {
+    font-size: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sidebar,
+  .book-cover {
+    transition: none;
+  }
+  .book-open:hover:not(:disabled) .book-cover {
+    transform: none;
+  }
+}

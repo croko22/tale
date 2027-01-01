@@ -1,0 +1,6 @@
+# Pins the toolchain for local builds, hooks, and CI. Bump deliberately; the
+# minimum supported version is `rust-version` in src-tauri/Cargo.toml.
+[toolchain]
+channel = "1.99.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

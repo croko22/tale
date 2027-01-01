@@ -1,0 +1,5 @@
+---
+source: src/hash.rs
+expression: "hash_bytes(b\"The quick brown fox jumps over the lazy dog.\")"
+---
+4c9bd68d7f0baa2e167cef98295eb1ec99a3ec8f0656b33dbae943b387f31d5d

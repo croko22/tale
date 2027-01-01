@@ -1,0 +1,40 @@
+/* || Import dialog */
+
+.import-dialog {
+  position: fixed;
+  inset: 0;
+  width: min(480px, calc(100vw - 32px));
+  padding: var(--space-32);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-l);
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: 0 24px 80px var(--shadow);
+}
+.import-dialog::backdrop {
+  background: var(--scrim);
+}
+.dialog-close {
+  position: absolute;
+  top: var(--space-16);
+  right: var(--space-16);
+}
+.import-dialog h2 {
+  margin: 0 var(--space-40) var(--space-12) 0;
+  font: 28px / 1.2 var(--font-book);
+}
+.import-dialog > p:not([class]) {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.connection-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-10);
+  margin: var(--space-16) 0;
+  padding: var(--space-12);
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+  color: var(--ink-soft);
+  font-size: var(--text-s);
+}

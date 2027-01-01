@@ -1,0 +1,469 @@
+/* || Library — top bar tools */
+
+.library-title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.library-title p {
+  margin: 0;
+  font-size: var(--text-s);
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.library-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: 0;
+}
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  height: 40px;
+  padding: 0 var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-m);
+  background: var(--raised);
+  color: var(--ink-faint);
+}
+.search-field:focus-within {
+  border-color: var(--line-strong);
+}
+.search-field input {
+  /* No outline reset here: it would tie on specificity with the shared
+     input:focus-visible ring in base.css and cancel it by source order. */
+  width: 200px;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-m);
+}
+.search-field input:focus-visible {
+  outline-offset: 6px;
+  border-radius: var(--radius-s);
+}
+.search-field input::placeholder {
+  color: var(--ink-faint);
+  opacity: 1;
+}
+.view-switch {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+}
+
+/* || First visit */
+
+.welcome-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-40);
+  margin-bottom: var(--space-40);
+  padding: var(--space-40);
+  overflow: hidden;
+  border-radius: var(--radius-l);
+  background: var(--raised);
+}
+.welcome-copy h2 {
+  margin: 0 0 var(--space-12);
+  font: 36px / 1.12 var(--font-book);
+  letter-spacing: -0.8px;
+}
+.welcome-copy > p {
+  max-width: 44ch;
+  margin: 0 0 var(--space-24);
+  font-size: var(--text-l);
+  color: var(--ink-soft);
+}
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-24);
+}
+/* A page with one line lit: what listening looks like. */
+.welcome-page {
+  flex: 0 1 380px;
+  display: grid;
+  gap: var(--space-8);
+  font: 17px / 1.7 var(--font-book);
+  color: var(--ink-faint);
+}
+.welcome-page > span {
+  width: fit-content;
+}
+.welcome-page > .lit {
+  padding: 0 var(--space-6);
+  margin-left: calc(-1 * var(--space-6));
+  border-radius: 3px;
+  background: var(--lamp-soft);
+  color: var(--ink);
+}
+
+/* || Shelf */
+
+.shelf + .shelf {
+  margin-top: var(--space-56);
+}
+.shelf-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-16);
+  margin-bottom: var(--space-20);
+}
+.shelf-heading h2 {
+  margin: 0;
+  font: var(--text-xl) / 1.2 var(--font-book);
+}
+.shelf-heading p {
+  margin: 0;
+  color: var(--ink-faint);
+  font-size: var(--text-s);
+}
+.book-shelf.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  gap: var(--space-32) var(--space-24);
+}
+.book-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.book-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: transparent;
+  text-align: left;
+}
+.book-open:disabled {
+  opacity: 0.55;
+}
+.book-cover {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  padding: var(--space-20) var(--space-16) var(--space-16);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 3px var(--radius-m) var(--radius-m) 3px;
+  box-shadow:
+    0 6px 18px var(--shadow),
+    inset 6px 0 var(--cover-spine);
+  text-align: center;
+  filter: var(--artwork-filter);
+  transition:
+    transform 160ms ease-out,
+    filter 160ms ease-out;
+}
+.book-open:hover:not(:disabled) :where(.book-cover) {
+  transform: translateY(-4px);
+  filter: none;
+}
+.sage {
+  color: var(--cover-sage-ink);
+  background: var(--cover-sage);
+}
+.rose {
+  color: var(--cover-rose-ink);
+  background: var(--cover-rose);
+}
+.ink {
+  color: var(--cover-ink-ink);
+  background: var(--cover-ink);
+}
+.ochre {
+  color: var(--cover-ochre-ink);
+  background: var(--cover-ochre);
+}
+.imported {
+  color: var(--cover-plain-ink);
+  background: linear-gradient(155deg, var(--cover-plain-from), var(--cover-plain-to));
+}
+.cover-edition,
+.cover-year {
+  margin: 0;
+  font-size: 9px;
+  letter-spacing: 1px;
+  opacity: 0.8;
+}
+.cover-title {
+  width: 100%;
+  overflow-wrap: break-word;
+  font: 22px / 1.2 var(--font-book);
+}
+.cover-ornament {
+  font-size: 44px;
+  line-height: 1;
+  opacity: 0.75;
+}
+.cover-author {
+  font: var(--text-xs) var(--font-book);
+}
+.book-details {
+  display: block;
+  padding-top: var(--space-12);
+}
+.book-title {
+  display: block;
+  font: var(--text-l) / 1.3 var(--font-book);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.book-author {
+  display: block;
+  margin-top: var(--space-2);
+  font-size: var(--text-s);
+  color: var(--ink-soft);
+}
+.book-format {
+  margin-left: var(--space-8);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+.book-card-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  min-height: 36px;
+  margin-top: var(--space-4);
+  font-size: var(--text-xs);
+  color: var(--ink-faint);
+}
+.favorite-button {
+  width: 36px;
+  height: 36px;
+}
+.book-card-footer .favorite-button {
+  margin-right: calc(-1 * var(--space-8));
+}
+.icon-button.favorite-button[aria-pressed="true"] {
+  background: transparent;
+  color: var(--danger);
+}
+.favorite-button[aria-pressed="true"] svg {
+  fill: currentColor;
+}
+progress {
+  display: block;
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--line);
+  overflow: hidden;
+}
+progress::-webkit-progress-bar {
+  background: var(--line);
+}
+progress::-webkit-progress-value {
+  background: var(--lamp);
+}
+
+/* || Continue reading */
+
+.continue {
+  display: flex;
+  align-items: center;
+  gap: var(--space-24);
+  margin-bottom: var(--space-40);
+  padding: var(--space-20);
+  border-radius: var(--radius-l);
+  background: var(--raised);
+}
+.continue .book-cover {
+  width: 92px;
+  flex-shrink: 0;
+  padding: var(--space-10) var(--space-6);
+}
+.continue .cover-title {
+  margin: auto 0;
+  font-size: 13px;
+}
+.continue .cover-ornament {
+  font-size: 22px;
+}
+.continue .cover-edition,
+.continue .cover-author {
+  display: none;
+}
+.continue-copy {
+  min-width: 0;
+  flex: 1;
+}
+.continue-copy p {
+  margin: 0;
+  color: var(--ink-soft);
+}
+.continue-copy > p:first-child {
+  font-size: var(--text-s);
+  color: var(--lamp);
+}
+.continue-copy h2 {
+  margin: var(--space-4) 0;
+  font: 26px / 1.2 var(--font-book);
+  overflow-wrap: anywhere;
+}
+
+/* || Shelf — what you can do with an imported book */
+
+.imported-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-8);
+}
+.status-field {
+  flex: 1;
+  min-width: 0;
+}
+.status-field select {
+  height: 32px;
+  max-width: 100%;
+  font-size: var(--text-s);
+}
+.trash-trigger {
+  width: 36px;
+  height: 36px;
+  margin-right: calc(-1 * var(--space-8));
+}
+.trash-trigger:hover:not(:disabled) {
+  color: var(--danger);
+}
+.trash-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-16);
+  font-size: var(--text-s);
+}
+.trash-actions .text-button {
+  font-size: var(--text-s);
+}
+.trash-warning {
+  flex-basis: 100%;
+  color: var(--ink-soft);
+}
+.danger-button {
+  color: var(--danger);
+}
+.missing-file,
+.library-warning {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-8);
+  padding: var(--space-10) var(--space-12);
+  border-radius: var(--radius-m);
+  background: var(--notice-soft);
+  color: var(--notice);
+  font-size: var(--text-s);
+}
+.missing-file {
+  margin-top: var(--space-8);
+}
+.missing-file > span,
+.library-warning > span {
+  flex: 1;
+}
+.missing-file :is(strong, span span) {
+  display: block;
+}
+.missing-file .text-button,
+.library-warning .text-button {
+  padding: 0;
+  font-size: var(--text-s);
+  color: inherit;
+}
+/* A card is narrow: the notice keeps its line and the action goes below it. */
+.grid .missing-file > span {
+  flex-basis: calc(100% - 23px);
+}
+.grid .missing-file .text-button {
+  margin-left: 23px;
+}
+
+/* || Shelf — list view */
+
+.book-shelf.list {
+  display: grid;
+}
+.list .book-card {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8) var(--space-24);
+  padding: var(--space-12) 0;
+  border-bottom: 1px solid var(--line);
+}
+.list .book-open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-20);
+  flex: 1;
+  width: auto;
+  min-width: 260px;
+}
+.list .book-cover {
+  width: 52px;
+  height: 78px;
+  aspect-ratio: auto;
+  flex-shrink: 0;
+  padding: var(--space-8) var(--space-4);
+  justify-content: center;
+}
+.list :is(.cover-edition, .cover-title, .cover-author, .cover-year) {
+  display: none;
+}
+.list .cover-ornament {
+  font-size: 24px;
+}
+.list .book-details {
+  padding: 0;
+}
+.list .book-card-footer {
+  width: 170px;
+  margin: 0;
+}
+.list :is(.imported-controls, .missing-file) {
+  margin: 0;
+}
+.list progress {
+  flex-basis: 100%;
+}
+
+/* || Empty states */
+
+.empty-state {
+  grid-column: 1 / -1;
+  padding: var(--space-56) var(--space-20);
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-l);
+  text-align: center;
+  color: var(--ink-soft);
+}
+.empty-state h3 {
+  margin: var(--space-12) 0 var(--space-4);
+  font: 22px var(--font-book);
+  color: var(--ink);
+}
+.empty-state p {
+  margin: 0 0 var(--space-12);
+}

@@ -1,0 +1,119 @@
+[package]
+name = "tale"
+version = "0.1.0"
+description = "Desktop EPUB/PDF reader with sentence-level text-to-speech"
+repository = "https://github.com/croko22/tale"
+edition = "2024"
+# specta 2.0.0-rc.26 uses `fmt::from_fn` (stable in 1.93) without declaring a
+# rust-version; declared dependency minimums top out at 1.90 and the code at 1.88.
+rust-version = "1.93"
+license = "MIT"
+default-run = "tale"
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "tale_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[lints.rust]
+# Every target documents its public items and its crate root.
+missing_docs = "warn"
+
+[lints.clippy]
+# Applies to every target (lib, bins, benches, build script); CI denies warnings.
+pedantic = { level = "warn", priority = -1 }
+# Fail instead of panicking. Tests opt out in lib.rs through `cfg_attr(test, ...)`.
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[features]
+# Links a real neural speech runtime and native audio output. sherpa-onnx
+# statically includes eSpeak-ng (GPL-3.0-or-later), so this stays opt-in until
+# the distribution licence obligation is resolved. See THIRD_PARTY_NOTICES.md.
+neural-tts = ["dep:rodio", "dep:sherpa-onnx"]
+
+[dependencies]
+bzip2 = "=0.5.2"
+tar = "=0.4.46"
+sha2 = "=0.10.9"
+reqwest = { version = "=0.13.5", default-features = false, features = ["rustls"] }
+tokio = { version = "1", features = ["net", "time", "rt"] }
+rodio = { version = "0.23.0", default-features = false, features = ["playback"], optional = true }
+# Pinned below 2.0.0: sherpa-onnx 2.x dropped the eSpeak-ng/piper_phonemize
+# frontend, so Piper VITS models cannot tokenize text any more.
+sherpa-onnx = { version = "=1.13.8", optional = true }
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+blake3 = { version = "1", features = ["mmap", "rayon"] }
+tempfile = "3"
+specta = { version = "=2.0.0-rc.26", features = ["derive"] }
+specta-typescript = "=0.0.13"
+tauri-specta = { version = "=2.0.0-rc.26", features = ["derive", "typescript"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
+roxmltree = "0.21.1"
+lopdf = "0.46.0"
+tauri-plugin-dialog = "2.8.3"
+tauri-plugin-single-instance = "2"
+
+# The versions Tauri already links, to focus the window with a server timestamp.
+[target.'cfg(target_os = "linux")'.dependencies]
+gdkx11 = "0.18"
+gtk = "0.18"
+
+[dev-dependencies]
+criterion = "0.8"
+insta = "1"
+proptest = { version = "1", default-features = false, features = ["std"] }
+
+[[bench]]
+name = "hash"
+harness = false
+
+[[bench]]
+name = "documents"
+harness = false
+
+
+# Keep file and line numbers in backtraces, but skip full debug info to reduce
+# build size and disk writes. Override with CARGO_PROFILE_DEV_DEBUG=full.
+[profile.dev]
+debug = "line-tables-only"
+
+# Smallest installer and fastest binary; see https://tauri.app/concept/size/#cargo-configuration
+# Voice models are hashed before every first use; unoptimized SHA-256 turns a
+# 370 MB Kokoro check into many seconds of silence in development builds.
+[profile.dev.package.sha2]
+opt-level = 3
+
+# Importing and opening a book runs through these; unoptimized, a large file
+# takes seconds in development builds.
+[profile.dev.package.blake3]
+opt-level = 3
+
+[profile.dev.package.lopdf]
+opt-level = 3
+
+[profile.dev.package.zlib-rs]
+opt-level = 3
+
+[profile.dev.package.zip]
+opt-level = 3
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

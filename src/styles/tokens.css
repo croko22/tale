@@ -1,0 +1,167 @@
+/* || Design tokens
+   Scales and artwork constants live in :root. Every colour the interface uses is a
+   role ("raised", "ink-soft"), and each theme states the complete set, so a theme is
+   one block to read and nothing silently falls back to another theme's value.
+
+   Two accents, two meanings: --accent marks what you can press, --lamp marks where
+   you are in a book (the spoken sentence, progress). Do not swap them. */
+:root {
+  /* |||| Space */
+  --space-2: 2px;
+  --space-4: 4px;
+  --space-6: 6px;
+  --space-8: 8px;
+  --space-10: 10px;
+  --space-12: 12px;
+  --space-16: 16px;
+  --space-20: 20px;
+  --space-24: 24px;
+  --space-32: 32px;
+  --space-40: 40px;
+  --space-56: 56px;
+
+  /* |||| Radius */
+  --radius-s: 4px;
+  --radius-m: 8px;
+  --radius-l: 14px;
+  --radius-round: 999px;
+
+  /* |||| Text — 12px is the floor for anything meant to be read */
+  --text-xs: 12px;
+  --text-s: 13px;
+  --text-m: 14px;
+  --text-l: 16px;
+  --text-xl: 20px;
+  --text-2xl: 30px;
+  --font-ui: system-ui, "Segoe UI", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-book: Georgia, "Times New Roman", serif;
+
+  /* |||| Layout — shared by the sidebar and the fixed player */
+  --sidebar-width: 232px;
+
+  /* |||| Cover artwork — printed objects, the same under every light */
+  --cover-sage: #58705d;
+  --cover-sage-ink: #f1ecd4;
+  --cover-rose: #a4675f;
+  --cover-rose-ink: #f9efdc;
+  --cover-ink: #33505a;
+  --cover-ink-ink: #dbe0c8;
+  --cover-ochre: #a07a41;
+  --cover-ochre-ink: #fbeec9;
+  --cover-plain-from: #4d6458;
+  --cover-plain-to: #2d443a;
+  --cover-plain-ink: #f3eddc;
+  --cover-spine: #0000001f;
+  --paper: #fff;
+
+  /* |||| Document defaults */
+  font-family: var(--font-ui);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* || Dark — the default. Neutral charcoal with a trace of green, paper-coloured text. */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #151715;
+  --sidebar: #0f1110;
+  --raised: #1e211f;
+  --hover: #272b28;
+  --selected: #28352d;
+  --line: #2a2e2b;
+  --line-strong: #454b46;
+  --ink: #ece8df;
+  --ink-soft: #b9b6ab;
+  --ink-faint: #9f9e94;
+  --prose: #dcd7cb;
+  --accent: #8fc7a5;
+  --accent-hover: #a6d6b9;
+  --on-accent: #10201a;
+  --accent-ink: #9ad0b0;
+  --accent-soft: #21302a;
+  --lamp: #e2ae4e;
+  --lamp-soft: #e2ae4e47;
+  --lamp-faint: #e2ae4e24;
+  --danger: #f0a294;
+  --danger-soft: #351f1c;
+  --notice: #e6c283;
+  --notice-soft: #2f2719;
+  --focus: #9ad0b0;
+  --scrim: #000000b3;
+  --shadow: #00000080;
+  --artwork-filter: brightness(0.9);
+  --page-filter: invert(0.89) hue-rotate(180deg);
+  --deep-page-filter: brightness(0.9);
+  --unsorted-page-opacity: 0;
+}
+
+/* || Light — off-white paper by day. */
+[data-theme="light"] {
+  color-scheme: light;
+  --canvas: #faf9f6;
+  --sidebar: #f1f1ea;
+  --raised: #fff;
+  --hover: #ebece3;
+  --selected: #dde8da;
+  --line: #e3e3d9;
+  --line-strong: #bfc2b3;
+  --ink: #26302a;
+  --ink-soft: #4f5a52;
+  --ink-faint: #5f675d;
+  --prose: #333b34;
+  --accent: #2f6148;
+  --accent-hover: #244d39;
+  --on-accent: #fff;
+  --accent-ink: #2c5f45;
+  --accent-soft: #e2ece0;
+  --lamp: #986a0e;
+  --lamp-soft: #eab54761;
+  --lamp-faint: #eab54733;
+  --danger: #9c3f30;
+  --danger-soft: #fbe9e4;
+  --notice: #75551c;
+  --notice-soft: #fbf3df;
+  --focus: #2f6148;
+  --scrim: #1f2a2366;
+  --shadow: #28362f26;
+  --artwork-filter: none;
+  --page-filter: none;
+  --deep-page-filter: none;
+  --unsorted-page-opacity: 1;
+}
+
+/* || Sepia — yellowed paper under a warm bulb. */
+[data-theme="sepia"] {
+  color-scheme: light;
+  --canvas: #f3e9d5;
+  --sidebar: #eadec5;
+  --raised: #fbf5e8;
+  --hover: #e4d6b9;
+  --selected: #dccda9;
+  --line: #ddcfb2;
+  --line-strong: #b9a37a;
+  --ink: #3b2f20;
+  --ink-soft: #594933;
+  --ink-faint: #64543b;
+  --prose: #43361f;
+  --accent: #4c5b34;
+  --accent-hover: #3c4929;
+  --on-accent: #fffaf0;
+  --accent-ink: #46562f;
+  --accent-soft: #e2dcbd;
+  --lamp: #96600f;
+  --lamp-soft: #d9983057;
+  --lamp-faint: #d9983030;
+  --danger: #8b3727;
+  --danger-soft: #f4dccb;
+  --notice: #6d4b14;
+  --notice-soft: #f3e1b8;
+  --focus: #4c5b34;
+  --scrim: #3b2f2073;
+  --shadow: #5a431f33;
+  --artwork-filter: none;
+  --page-filter: sepia(0.45) brightness(0.96);
+  --deep-page-filter: sepia(0.45) brightness(0.96);
+  --unsorted-page-opacity: 1;
+}

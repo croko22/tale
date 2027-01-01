@@ -1,0 +1,102 @@
+/* Dev-only reader states gallery. Loaded only through the ?gallery entry,
+   after the app sheets, so these overrides win on source order. */
+
+.gallery-shell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-24);
+  padding: var(--space-32);
+}
+
+.gallery-header h1 {
+  margin: 0 0 var(--space-10);
+}
+
+.gallery-header p {
+  margin: 0;
+  max-width: 74ch;
+}
+
+.gallery-matrix {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-16);
+  align-items: start;
+}
+
+.gallery-column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  min-width: 0;
+}
+
+.gallery-column-title {
+  margin: 0;
+  text-transform: capitalize;
+}
+
+.gallery-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-10);
+  padding: var(--space-12);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.gallery-preview-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-10);
+}
+
+.gallery-preview-bar h3 {
+  margin: 0;
+}
+
+.gallery-preview-hint {
+  margin: 0;
+  font-size: var(--text-s);
+}
+
+/* Self-contained scrollport: the production fixed player bar becomes sticky inside
+   the stage, and the workspace keeps owning the theme tokens it defines. The flex
+   override is required because .workspace sets flex: 1, which would collapse the
+   fixed height inside the preview's flex column. */
+.gallery-stage {
+  flex: none;
+  height: 460px;
+  min-height: 0;
+  padding-bottom: 0;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.gallery-stage .player-bar {
+  position: sticky;
+  bottom: 0;
+  left: auto;
+  right: auto;
+  padding: var(--space-12) var(--space-16);
+}
+
+.gallery-stage .audio-unavailable {
+  display: none;
+}
+
+.gallery-stage .reader-content {
+  padding: var(--space-24) var(--space-20) var(--space-32);
+}
+
+@media (max-width: 1100px) {
+  .gallery-matrix {
+    grid-template-columns: 1fr;
+  }
+
+  .gallery-shell {
+    padding: var(--space-20);
+  }
+}

@@ -1,0 +1,17 @@
+Tale Spanish (Mexico) voice: es_MX-claude-high
+
+Voice name: claude (high), Spanish (Mexico), single speaker.
+Training data source: https://huggingface.co/spaces/HirCoir/Piper-TTS-Spanish
+The archive MODEL_CARD states: Dataset License: apache-2.0.
+The pinned archive is distributed by the k2-fsa/sherpa-onnx tts-models release.
+
+Conversion and archive: k2-fsa/sherpa-onnx, tts-models release,
+vits-piper-es_MX-claude-high.tar.bz2.
+Archive SHA256: ec33fb689c248fe64810aab564cba97babf0f506672cfd404928d46e751a4721
+The upstream MODEL_CARD is preserved next to this notice.
+
+The accompanying espeak-ng-data is NOT public domain. eSpeak NG is distributed
+under GPL-3.0-or-later; individual data/source notices must also be preserved.
+https://github.com/espeak-ng/espeak-ng/blob/master/COPYING
+Corresponding source and the complete GPL license must accompany the Linux
+alpha distribution. Model permission does not establish runtime compliance.

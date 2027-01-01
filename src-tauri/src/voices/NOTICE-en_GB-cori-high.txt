@@ -1,0 +1,19 @@
+Tale English (GB) voice: en_GB-cori-high
+
+Model author: Bryce Beattie.
+https://brycebeattie.com/files/tts/
+Cori (high): UK English female, trained from scratch for 500 epochs on
+LibriVox.org recordings assembled by the model author.
+The archive MODEL_CARD states: Dataset License: public domain.
+
+Dataset: LibriVox public-domain recordings, https://librivox.org
+Conversion and archive: k2-fsa/sherpa-onnx, tts-models release,
+vits-piper-en_GB-cori-high.tar.bz2.
+Archive SHA256: 42922f07738fcde2e49eed4e959635692f73b933de35a6b7c1010162ff566292
+The upstream MODEL_CARD is preserved next to this notice.
+
+The accompanying espeak-ng-data is NOT public domain. eSpeak NG is distributed
+under GPL-3.0-or-later; individual data/source notices must also be preserved.
+https://github.com/espeak-ng/espeak-ng/blob/master/COPYING
+Corresponding source and the complete GPL license must accompany the Linux
+alpha distribution. Model permission does not establish runtime compliance.

@@ -1,0 +1,25 @@
+Tale English voice: en_US-ljspeech-medium
+
+Model author: Bryce Beattie.
+https://brycebeattie.com/files/tts/
+LJSpeech (medium): "License: public domain".
+"Feel free to use these for any legal and ethical purpose. If somebody wants
+to upload these to HuggingFace or somewhere similar, you have my blessing."
+
+Dataset: The LJ Speech Dataset 1.1, Keith Ito and Linda Johnson (2017).
+https://keithito.com/LJ-Speech-Dataset/
+"This dataset is in the public domain in the US (and most likely other
+countries as well). There are no restrictions on its use."
+Text, audio and annotations are public domain. Recordings: Linda Johnson,
+LibriVox. Alignment and annotation: Keith Ito.
+
+Conversion and archive: k2-fsa/sherpa-onnx, tts-models release,
+vits-piper-en_US-ljspeech-medium.tar.bz2, GitHub asset 276487068.
+Archive SHA256: 3dfb4b759d8be032a4903a9538d128b0fda2a06ab1de6cbc2d93a97e2dd83dba
+The upstream MODEL_CARD is preserved next to this notice.
+
+The accompanying espeak-ng-data is NOT public domain. eSpeak NG is distributed
+under GPL-3.0-or-later; individual data/source notices must also be preserved.
+https://github.com/espeak-ng/espeak-ng/blob/master/COPYING
+Corresponding source and the complete GPL license must accompany the Linux
+alpha distribution. Model permission does not establish runtime compliance.
