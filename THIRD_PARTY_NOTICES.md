@@ -1,4 +1,4 @@
-# Third-party notices — Tale 0.1.0-alpha.16
+# Third-party notices — Tale 0.1.0-alpha.17
 
 Tale's own source is MIT licensed (`LICENSE`). A narrated Linux or Windows build
 additionally includes the components below, and the PDF reader bundles the

@@ -1,6 +1,6 @@
 # Tale user guide
 
-Tale 0.1.0-alpha.16 is a Windows installer. Linux has an older build, 0.1.0-alpha.14, without
+Tale 0.1.0-alpha.17 is a Windows installer. Linux has an older build, 0.1.0-alpha.14, without
 everything described here. No Rust, Node, Bun or terminal setup is needed.
 
 - [Install on Windows](#install-on-windows) or [Linux](#install-on-linux)
@@ -27,10 +27,10 @@ older glibc and cannot run it. `ldd --version` shows yours.
 
 ## Install on Windows
 
-1. Download `Tale_0.1.0-alpha.16_x64-setup.exe` and run it. It needs 64-bit Windows.
+1. Download `Tale_0.1.0-alpha.17_x64-setup.exe` and run it. It needs 64-bit Windows.
 2. The installer is not code-signed, so Windows may warn about an unknown publisher.
    Compare its checksum with `SHA256SUMS` before you continue:
-   `Get-FileHash .\Tale_0.1.0-alpha.16_x64-setup.exe`.
+   `Get-FileHash .\Tale_0.1.0-alpha.17_x64-setup.exe`.
 3. If the Microsoft WebView2 runtime is missing, the installer downloads it.
 4. Open Tale and [add books](#add-books).
 
