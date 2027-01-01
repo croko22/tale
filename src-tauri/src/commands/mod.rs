@@ -830,14 +830,32 @@ async fn narration_set_voice(
 /// Changes the playback volume live and persists it for future sessions.
 ///
 /// # Errors
-/// Returns an [`error::AppError`] for a volume outside 0 to 1, a queue
-/// failure, or a database write failure.
+/// Returns an [`error::AppError`] for a volume over the stored limit, a
+/// queue failure, or a database write failure.
 #[tauri::command]
 #[specta::specta]
 async fn narration_set_volume(app: tauri::AppHandle, volume: f32) -> Result<(), error::AppError> {
     run_blocking(move || {
         let narration = app.state::<narration::Narration>();
         narration.set_volume(volume)
+    })
+    .await
+}
+
+/// Changes how far the volume goes, and lowers a louder volume to it.
+///
+/// # Errors
+/// Returns an [`error::AppError`] for a limit other than 1, 1.5, or 2, a
+/// database write failure, or a queue failure.
+#[tauri::command]
+#[specta::specta]
+async fn narration_set_volume_limit(
+    app: tauri::AppHandle,
+    limit: f32,
+) -> Result<(), error::AppError> {
+    run_blocking(move || {
+        let narration = app.state::<narration::Narration>();
+        narration.set_volume_limit(limit)
     })
     .await
 }
@@ -1079,6 +1097,7 @@ pub(crate) fn specta_builder() -> Builder<tauri::Wry> {
             narration_seek,
             narration_set_voice,
             narration_set_volume,
+            narration_set_volume_limit,
             narration_set_enhancement,
             narration_stop,
             startup_status,

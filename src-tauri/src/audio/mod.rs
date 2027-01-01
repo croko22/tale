@@ -28,6 +28,8 @@ mod state;
 pub use cache::AudioCache;
 pub use state::AudioState;
 
+#[cfg(any(test, feature = "neural-tts"))]
+mod amplify;
 #[cfg(feature = "neural-tts")]
 mod rodio_sink;
 
@@ -96,17 +98,20 @@ pub struct Sound {
     pub enhance: bool,
 }
 
-/// Validates a playback volume, a finite fraction from `0.0` to `1.0`.
+/// Loudest playback volume, 200%. Over 1.0 the sink holds peaks back.
+pub const MAX_VOLUME: f32 = 2.0;
+
+/// Validates a playback volume, a finite fraction from `0.0` to [`MAX_VOLUME`].
 ///
 /// # Errors
 ///
-/// Returns [`AppError::Validation`] for negative, over-unity, NaN, or infinite
+/// Returns [`AppError::Validation`] for negative, larger, NaN, or infinite
 /// values.
 pub fn validate_volume(volume: f32) -> Result<(), AppError> {
-    if !volume.is_finite() || !(0.0..=1.0).contains(&volume) {
-        return Err(AppError::Validation(
-            "volume must be a number between 0 and 1".to_string(),
-        ));
+    if !(0.0..=MAX_VOLUME).contains(&volume) {
+        return Err(AppError::Validation(format!(
+            "volume must be a number between 0 and {MAX_VOLUME}"
+        )));
     }
     Ok(())
 }
@@ -162,7 +167,7 @@ pub trait AudioSink: Send + 'static {
     /// Drops all queued and playing audio without reporting it; the paused
     /// state is kept.
     fn clear(&mut self);
-    /// Sets the playback volume, a finite fraction in `0.0..=1.0`, for audio
+    /// Sets the playback volume, a finite fraction up to [`MAX_VOLUME`], for audio
     /// already playing and queued. Does not pause, clear, or restart playback.
     fn set_volume(&mut self, volume: f32);
     /// Releases the output after [`SinkNotifier::failed`]; the queue appends
@@ -429,8 +434,8 @@ impl AudioQueue {
     ///
     /// # Errors
     ///
-    /// Returns [`AppError::Validation`] for a volume outside `0.0..=1.0` or a
-    /// non-finite value, and [`AppError::Internal`] when the queue has stopped.
+    /// Returns [`AppError::Validation`] for a volume outside `0.0` to
+    /// [`MAX_VOLUME`] or a non-finite value, and [`AppError::Internal`] when the queue has stopped.
     pub fn set_volume(&self, volume: f32) -> Result<(), AppError> {
         validate_volume(volume)?;
         self.send(Message::SetVolume(volume))

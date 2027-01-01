@@ -67,6 +67,10 @@ numbers, the chapter list and narration become available once it has loaded.
 **Enhance voice** is on by default. It removes rumble and brings every voice to the same
 loudness without clipping.
 
+**Need it louder?** Open **Settings** at the bottom of the sidebar and raise **Maximum volume**
+to 150% or 200%. The volume control then goes that far, and loud peaks are held back so the
+voice does not distort. High volume can damage your hearing, especially with headphones.
+
 ### Voices
 
 | Voice | Language | Download |

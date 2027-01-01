@@ -18,6 +18,7 @@ export type VoiceSettings = {
   voice?: string | null;
   rate?: number | null;
   volume?: number | null;
+  volumeLimit?: number | null;
   enhance?: boolean | null;
 };
 export type NarrationProvider = {
@@ -54,12 +55,16 @@ export function providerForVoice(
   const available = providers.filter((provider) => provider.available);
   return providerOwningVoice(available, voice) ?? available[0];
 }
+/** How far the volume can be allowed to go; the first one is the default. */
+export const VOLUME_LIMITS = [1, 1.5, 2] as const;
+
 /** Commands and events share this seam with deterministic playback tests. */
 export type NarrationGateway = TransportGateway & {
   providers(): Promise<NarrationProvider[]>;
   settings(): Promise<VoiceSettings>;
   saveSettings(voice: string, rate: number): Promise<unknown>;
   setVolume(volume: number): Promise<unknown>;
+  setVolumeLimit(limit: number): Promise<unknown>;
 };
 
 async function unwrap<T>(
@@ -118,10 +123,12 @@ const desktopGateway: NarrationGateway = {
       voice: value.voice,
       rate: value.rate,
       volume: value.volume,
+      volumeLimit: value.volume_limit,
       enhance: value.enhance,
     })),
   saveSettings: (voice, rate) => unwrap(commands.setVoiceSettings(voice, rate)),
   setVolume: (volume) => unwrap(commands.narrationSetVolume(volume)),
+  setVolumeLimit: (limit) => unwrap(commands.narrationSetVolumeLimit(limit)),
   setEnhancement: (enabled) => unwrap(commands.narrationSetEnhancement(enabled)),
 };
 
@@ -153,6 +160,10 @@ export function createNarration(options: { gateway?: NarrationGateway } = {}) {
   const [rate, setRate] = createSignal(1);
   const [volume, setVolumeSignal] = createSignal(1);
   let savedVolume = 1;
+  const [volumeLimit, setVolumeLimitSignal] = createSignal<number>(VOLUME_LIMITS[0]);
+  let savedVolumeLimit: number = VOLUME_LIMITS[0];
+  let volumeLimitChange = 0;
+  let volumeLimitQueue: Promise<unknown> = Promise.resolve();
   const [enhancement, setEnhancementSignal] = createSignal(true);
   let savedEnhancement = true;
   let enhancementChange = 0;
@@ -203,11 +214,15 @@ export function createNarration(options: { gateway?: NarrationGateway } = {}) {
       ]);
       if (disposed) return;
       setProviders(list);
+      // Before the volume, which the slider cannot show over its limit.
+      const limit = VOLUME_LIMITS.find((offered) => offered === stored.volumeLimit);
+      savedVolumeLimit = limit ?? VOLUME_LIMITS[0];
+      setVolumeLimitSignal(savedVolumeLimit);
       if (
         typeof stored.volume === "number" &&
         Number.isFinite(stored.volume) &&
         stored.volume >= 0 &&
-        stored.volume <= 1
+        stored.volume <= savedVolumeLimit
       ) {
         savedVolume = stored.volume;
         setVolumeSignal(stored.volume);
@@ -382,8 +397,8 @@ export function createNarration(options: { gateway?: NarrationGateway } = {}) {
   }
 
   async function setVolume(next: number) {
-    if (!Number.isFinite(next) || next < 0 || next > 1) {
-      fail(new Error("Choose a volume between 0 and 100 percent."));
+    if (!Number.isFinite(next) || next < 0 || next > volumeLimit()) {
+      fail(new Error(`Choose a volume between 0 and ${volumeLimit() * 100} percent.`));
       return;
     }
     const previous = savedVolume;
@@ -395,6 +410,36 @@ export function createNarration(options: { gateway?: NarrationGateway } = {}) {
       setVolumeSignal(previous);
       report(cause);
     }
+  }
+
+  /**
+   * Changes how far the volume goes, lowering a louder volume to it. Resolves to
+   * whether it was saved.
+   */
+  function setVolumeLimit(next: number): Promise<boolean> {
+    volumeLimitChange += 1;
+    const change = volumeLimitChange;
+    const show = (limit: number, loudness: number) =>
+      batch(() => {
+        setVolumeLimitSignal(limit);
+        setVolumeSignal(loudness);
+      });
+    show(next, Math.min(volume(), next));
+    const saved = volumeLimitQueue.then(async () => {
+      try {
+        await gateway.setVolumeLimit(next);
+        savedVolumeLimit = next;
+        savedVolume = Math.min(savedVolume, next);
+        return true;
+      } catch (cause) {
+        report(cause);
+        return false;
+      } finally {
+        if (change === volumeLimitChange) show(savedVolumeLimit, savedVolume);
+      }
+    });
+    volumeLimitQueue = saved;
+    return saved;
   }
 
   function setEnhancement(next: boolean): Promise<void> {
@@ -436,6 +481,7 @@ export function createNarration(options: { gateway?: NarrationGateway } = {}) {
     voice,
     rate,
     volume,
+    volumeLimit,
     enhancement,
     loadProviders,
     attachReader,
@@ -453,6 +499,7 @@ export function createNarration(options: { gateway?: NarrationGateway } = {}) {
     selectVoice,
     setSpeakingRate,
     setVolume,
+    setVolumeLimit,
     setEnhancement,
     dispose,
   };

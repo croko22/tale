@@ -95,6 +95,9 @@
 .sidebar-toggle {
   margin-top: auto;
 }
+.sidebar-toggle + .sidebar-toggle {
+  margin-top: 0;
+}
 .sidebar[data-collapsed="true"] .sidebar-toggle,
 .sidebar[data-collapsed="true"] .nav-item,
 .sidebar[data-collapsed="true"] .brand {

@@ -292,10 +292,18 @@ export const commands = {
 	 *  Changes the playback volume live and persists it for future sessions.
 	 * 
 	 *  # Errors
-	 *  Returns an [`error::AppError`] for a volume outside 0 to 1, a queue
-	 *  failure, or a database write failure.
+	 *  Returns an [`error::AppError`] for a volume over the stored limit, a
+	 *  queue failure, or a database write failure.
 	 */
 	narrationSetVolume: (volume: number | null) => typedError<null, AppError>(__TAURI_INVOKE("narration_set_volume", { volume })),
+	/**
+	 *  Changes how far the volume goes, and lowers a louder volume to it.
+	 * 
+	 *  # Errors
+	 *  Returns an [`error::AppError`] for a limit other than 1, 1.5, or 2, a
+	 *  database write failure, or a queue failure.
+	 */
+	narrationSetVolumeLimit: (limit: number | null) => typedError<null, AppError>(__TAURI_INVOKE("narration_set_volume_limit", { limit })),
 	/**
 	 *  Turns the speech enhancement on or off, live and for future sessions.
 	 * 
@@ -793,8 +801,10 @@ export type StoredVoiceSettings_Deserialize = {
 	voice?: string | null,
 	/**  Speaking-rate multiplier. */
 	rate?: number | null,
-	/**  Playback volume between 0.0 and 1.0. */
+	/**  Playback volume between 0.0 and the limit. */
 	volume?: number | null,
+	/**  Loudest volume the user allows: 1.0, 1.5, or 2.0. */
+	volume_limit?: number | null,
 	/**  Whether synthesized speech is enhanced; on unless turned off. */
 	enhance?: boolean | null,
 };
@@ -808,8 +818,10 @@ export type StoredVoiceSettings_Serialize = {
 	voice: string | null,
 	/**  Speaking-rate multiplier. */
 	rate: number | null,
-	/**  Playback volume between 0.0 and 1.0. */
+	/**  Playback volume between 0.0 and the limit. */
 	volume: number | null,
+	/**  Loudest volume the user allows: 1.0, 1.5, or 2.0. */
+	volume_limit: number | null,
 	/**  Whether synthesized speech is enhanced; on unless turned off. */
 	enhance: boolean | null,
 };

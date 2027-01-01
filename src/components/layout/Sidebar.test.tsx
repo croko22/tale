@@ -51,6 +51,29 @@ function setup() {
 }
 
 describe("sidebar", () => {
+  it("opens the settings when there are some, also from the collapsed rail", async () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Settings" })).not.toBeInTheDocument();
+    cleanup();
+
+    const onSettings = vi.fn();
+    render(() => (
+      <Sidebar
+        activeFilter="all"
+        sampleOpen={false}
+        readerOpen={false}
+        count={() => 0}
+        onNavigate={() => undefined}
+        onSettings={onSettings}
+      />
+    ));
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    await user.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    expect(onSettings).toHaveBeenCalledTimes(2);
+  });
+
   it("shows the app logo with the name, and alone in the collapsed rail", async () => {
     setup();
     const brand = screen.getByRole("img", { name: "tale" });

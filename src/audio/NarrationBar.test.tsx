@@ -21,6 +21,7 @@ const silentGateway = (): NarrationGateway => ({
   settings: async () => ({ voice: null, rate: null, volume: null }),
   saveSettings: async () => undefined,
   setVolume: async () => undefined,
+  setVolumeLimit: async () => undefined,
   setEnhancement: async () => undefined,
 });
 
@@ -241,6 +242,26 @@ describe("global narration controls", () => {
     await fireEvent.click(toggle);
     expect(toggle).not.toBeChecked();
     await vi.waitFor(() => expect(gateway.setEnhancement).toHaveBeenCalledWith(false));
+  });
+
+  it("lets the volume slider go up to the limit", async () => {
+    let n!: NarrationController;
+    render(() => {
+      n = createNarration({
+        gateway: { ...silentGateway(), settings: async () => ({ volume: 1.75, volumeLimit: 2 }) },
+      });
+      return <NarrationBar narration={n} onVoices={() => undefined} />;
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "Playback settings" }));
+    const slider = screen.getByRole("slider", { name: "Volume" });
+    expect(slider).toHaveAttribute("max", "100");
+    await n.loadProviders();
+    expect(slider).toHaveAttribute("max", "200");
+    expect(slider).toHaveValue("175");
+    await n.setVolumeLimit(1.5);
+    expect(slider).toHaveValue("150");
+    expect(screen.getByText("150%")).toBeInTheDocument();
+    n.dispose();
   });
 
   it("updates volume while dragging and sends only the first and newest values", async () => {

@@ -253,7 +253,7 @@ function NarrationDock(props: {
                   aria-label="Volume"
                   type="range"
                   min="0"
-                  max="100"
+                  max={n.volumeLimit() * 100}
                   step="5"
                   value={shownVolume()}
                   onInput={(e) => {
