@@ -3,8 +3,7 @@
 Volume up to 200%, a voice boost for noisy places and weak voices, and a Settings dialog that
 controls how far the volume goes.
 
-Status: approved on 2027-01-01. Volume over 100% and the Settings dialog (S1, S3, and their part of
-S4) are implemented; the voice boost (S2) is not.
+Status: approved on 2027-01-01 and implemented. The listening check of every voice is still open.
 
 ## Goal
 
@@ -45,10 +44,13 @@ Volume and boost solve different problems, so this adds both:
   voice off also turns off Boost.
 - Compared with Enhance voice alone, it compresses harder, cuts some low-mid muddiness, lifts
   presence around 2 to 4 kHz, and aims for a louder target.
-- Starting values, to be tuned by measuring and listening to every catalog voice: 3:1 ratio, -2 dB
-  near 250 Hz, +4 dB near 3 kHz, -14 LUFS.
-- It keeps each sentence's exact length, so highlighting stays in step, and it does not raise
-  silence or hiss.
+- Values, tuned by measuring every catalog voice: 3:1 ratio from -20 dBFS with a 1 ms attack, -2 dB
+  near 250 Hz, +4 dB near 3 kHz, -14 LUFS. Gaps between words are turned down by up to 6 dB first.
+- Measured over four sentences per voice, it adds 3.2 dB (Carlfm) to 3.9 dB of loudness to Enhance
+  voice. Single sentences gain 2.5 to 4.0 dB.
+- It keeps each sentence's exact length, so highlighting stays in step. Silence stays silent, but
+  gaps between words rise more than the words do, by 2 to 3 dB on average, so a voice with audible
+  hiss has a little more of it.
 - It cannot fix mispronunciation, a robotic tone, or noise recorded in the voice itself.
 
 ## S3. Settings dialog

@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import { batch, createSignal, onCleanup } from "solid-js";
-import { commands } from "../bindings";
+import { commands, type Enhancement } from "../bindings";
 import { encodePosition } from "../epub/document";
 import { errorMessage } from "../library";
 import type { PlaybackChunk } from "./chunks";
@@ -19,7 +19,7 @@ export type VoiceSettings = {
   rate?: number | null;
   volume?: number | null;
   volumeLimit?: number | null;
-  enhance?: boolean | null;
+  enhancement?: Enhancement | null;
 };
 export type NarrationProvider = {
   id: string;
@@ -124,12 +124,12 @@ const desktopGateway: NarrationGateway = {
       rate: value.rate,
       volume: value.volume,
       volumeLimit: value.volume_limit,
-      enhance: value.enhance,
+      enhancement: value.enhancement,
     })),
   saveSettings: (voice, rate) => unwrap(commands.setVoiceSettings(voice, rate)),
   setVolume: (volume) => unwrap(commands.narrationSetVolume(volume)),
   setVolumeLimit: (limit) => unwrap(commands.narrationSetVolumeLimit(limit)),
-  setEnhancement: (enabled) => unwrap(commands.narrationSetEnhancement(enabled)),
+  setEnhancement: (enhancement) => unwrap(commands.narrationSetEnhancement(enhancement)),
 };
 
 type Reader = {
@@ -164,8 +164,8 @@ export function createNarration(options: { gateway?: NarrationGateway } = {}) {
   let savedVolumeLimit: number = VOLUME_LIMITS[0];
   let volumeLimitChange = 0;
   let volumeLimitQueue: Promise<unknown> = Promise.resolve();
-  const [enhancement, setEnhancementSignal] = createSignal(true);
-  let savedEnhancement = true;
+  const [enhancement, setEnhancementSignal] = createSignal<Enhancement>("on");
+  let savedEnhancement: Enhancement = "on";
   let enhancementChange = 0;
   /** Changes run one at a time, so the newest choice is also the last one applied. */
   let enhancementQueue: Promise<void> = Promise.resolve();
@@ -227,9 +227,9 @@ export function createNarration(options: { gateway?: NarrationGateway } = {}) {
         savedVolume = stored.volume;
         setVolumeSignal(stored.volume);
       }
-      if (typeof stored.enhance === "boolean") {
-        savedEnhancement = stored.enhance;
-        setEnhancementSignal(stored.enhance);
+      if (stored.enhancement) {
+        savedEnhancement = stored.enhancement;
+        setEnhancementSignal(stored.enhancement);
       }
       const available = list.filter((provider) => provider.available);
       const installed = available.flatMap((provider) => provider.voices);
@@ -442,7 +442,7 @@ export function createNarration(options: { gateway?: NarrationGateway } = {}) {
     return saved;
   }
 
-  function setEnhancement(next: boolean): Promise<void> {
+  function setEnhancement(next: Enhancement): Promise<void> {
     enhancementChange += 1;
     const change = enhancementChange;
     setEnhancementSignal(next);

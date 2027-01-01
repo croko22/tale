@@ -284,7 +284,7 @@ describe("transport", () => {
     it.gateway.setEnhancement = async () => {
       throw new Error("Refused.");
     };
-    const change = it.transport.setEnhancement(false);
+    const change = it.transport.setEnhancement("off");
     expect(it.state().status).toBe("preparing");
     await expect(change).rejects.toThrow("Refused.");
     expect(it.state().status).toBe("playing");
@@ -311,7 +311,7 @@ describe("transport", () => {
         ["forward", () => it.transport.step(1)],
         ["back", () => it.transport.step(-1)],
         ["voice", () => it.transport.setVoice("v", 1)],
-        ["enhance", () => it.transport.setEnhancement(true)],
+        ["enhance", () => it.transport.setEnhancement("on")],
       ];
       void it.transport.start(first, chunks, 0);
       const done: string[] = [];

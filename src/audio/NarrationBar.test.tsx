@@ -231,17 +231,33 @@ describe("global narration controls", () => {
     expect(screen.getByRole("button", { name: "Play narration" })).toBeDisabled();
   });
 
-  it("turns voice enhancement off from the playback settings", async () => {
+  it("enhances by default, and boosts only an enhanced voice", async () => {
     const gateway: NarrationGateway = { ...silentGateway(), setEnhancement: vi.fn(async () => {}) };
     render(() => (
       <NarrationBar narration={createNarration({ gateway })} onVoices={() => undefined} />
     ));
     await fireEvent.click(screen.getByRole("button", { name: "Playback settings" }));
-    const toggle = screen.getByRole("checkbox", { name: "Enhance voice" });
-    expect(toggle).toBeChecked();
-    await fireEvent.click(toggle);
-    expect(toggle).not.toBeChecked();
-    await vi.waitFor(() => expect(gateway.setEnhancement).toHaveBeenCalledWith(false));
+    const enhance = screen.getByRole("checkbox", { name: "Enhance voice" });
+    const boost = screen.getByRole("checkbox", { name: "Voice boost" });
+    const shown = () => [enhance, boost].map((box) => (box as HTMLInputElement).checked);
+    expect(shown()).toEqual([true, false]);
+    await fireEvent.click(boost);
+    expect(shown()).toEqual([true, true]);
+    // Without the enhancement there is nothing to boost.
+    await fireEvent.click(enhance);
+    expect(shown()).toEqual([false, false]);
+    await fireEvent.click(boost);
+    expect(shown()).toEqual([true, true]);
+    await fireEvent.click(boost);
+    expect(shown()).toEqual([true, false]);
+    await vi.waitFor(() =>
+      expect(vi.mocked(gateway.setEnhancement).mock.calls).toEqual([
+        ["boost"],
+        ["off"],
+        ["boost"],
+        ["on"],
+      ]),
+    );
   });
 
   it("lets the volume slider go up to the limit", async () => {

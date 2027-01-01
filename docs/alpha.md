@@ -57,8 +57,8 @@ numbers, the chapter list and narration become available once it has loaded.
 3. Click a sentence and press **Play**. In an EPUB you can also select text and
    choose **Read from here**.
 4. Use the icon controls in the bottom dock for play/pause and previous/next passage.
-   Open the speed control for speed, volume and **Enhance voice**, or **Voices** to
-   select an installed voice. The voice in use is listed first, then the ones you star.
+   Open the speed control for speed, volume, **Enhance voice** and **Voice boost**, or
+   **Voices** to select an installed voice. The voice in use is listed first, then the ones you star.
 5. If you turned to another page while paused, **Play** asks whether to play from this
    page or continue where you stopped.
 6. **×** closes the audio player and stops playback. The headphones button in the
@@ -66,6 +66,10 @@ numbers, the chapter list and narration become available once it has loaded.
 
 **Enhance voice** is on by default. It removes rumble and brings every voice to the same
 loudness without clipping.
+
+**Voice boost** goes further, for noisy places and dull voices: it makes speech louder, evens out
+quiet and loud syllables, and brings out consonants. It is off by default, needs **Enhance voice**,
+and can make a voice's background hiss slightly easier to hear.
 
 **Need it louder?** Open **Settings** at the bottom of the sidebar and raise **Maximum volume**
 to 150% or 200%. The volume control then goes that far, and loud peaks are held back so the

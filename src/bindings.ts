@@ -305,12 +305,12 @@ export const commands = {
 	 */
 	narrationSetVolumeLimit: (limit: number | null) => typedError<null, AppError>(__TAURI_INVOKE("narration_set_volume_limit", { limit })),
 	/**
-	 *  Turns the speech enhancement on or off, live and for future sessions.
+	 *  Changes the speech enhancement, live and for future sessions.
 	 * 
 	 *  # Errors
 	 *  Returns an [`error::AppError`] for a database write or queue failure.
 	 */
-	narrationSetEnhancement: (enabled: boolean) => typedError<null, AppError>(__TAURI_INVOKE("narration_set_enhancement", { enabled })),
+	narrationSetEnhancement: (enhancement: Enhancement) => typedError<null, AppError>(__TAURI_INVOKE("narration_set_enhancement", { enhancement })),
 	/**
 	 *  Stops narration and cancels synthesis.
 	 * 
@@ -609,6 +609,15 @@ export type CoverImage = {
 	bytes: number[],
 };
 
+/**  How strongly synthesized speech is processed; each step includes the one before. */
+export type Enhancement = 
+/**  The engine's audio as it is. */
+"off" | 
+/**  Even loudness that still sounds natural. */
+"on" | 
+/**  Louder, more even, and clearer, for noisy places and dull voices. */
+"boost";
+
 /**  Highlight color of an annotation. */
 export type HighlightColor = 
 /**  Yellow highlight. */
@@ -805,8 +814,8 @@ export type StoredVoiceSettings_Deserialize = {
 	volume?: number | null,
 	/**  Loudest volume the user allows: 1.0, 1.5, or 2.0. */
 	volume_limit?: number | null,
-	/**  Whether synthesized speech is enhanced; on unless turned off. */
-	enhance?: boolean | null,
+	/**  How synthesized speech is processed; on unless changed. */
+	enhancement: Enhancement,
 };
 
 /**
@@ -822,8 +831,8 @@ export type StoredVoiceSettings_Serialize = {
 	volume: number | null,
 	/**  Loudest volume the user allows: 1.0, 1.5, or 2.0. */
 	volume_limit: number | null,
-	/**  Whether synthesized speech is enhanced; on unless turned off. */
-	enhance: boolean | null,
+	/**  How synthesized speech is processed; on unless changed. */
+	enhancement: Enhancement,
 };
 
 /**  Colour theme of the whole application. */

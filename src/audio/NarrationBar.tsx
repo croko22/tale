@@ -267,10 +267,21 @@ function NarrationDock(props: {
               <label class="check-field">
                 <input
                   type="checkbox"
-                  checked={n.enhancement()}
-                  onChange={(e) => void n.setEnhancement(e.currentTarget.checked)}
+                  checked={n.enhancement() !== "off"}
+                  onChange={(e) => void n.setEnhancement(e.currentTarget.checked ? "on" : "off")}
                 />
                 Enhance voice
+              </label>
+              <label
+                class="check-field"
+                title="Louder and clearer, for noisy places and dull voices"
+              >
+                <input
+                  type="checkbox"
+                  checked={n.enhancement() === "boost"}
+                  onChange={(e) => void n.setEnhancement(e.currentTarget.checked ? "boost" : "on")}
+                />
+                Voice boost
               </label>
               <span class="narration-provider">{voiceName() ?? "No voice installed"}</span>
             </section>

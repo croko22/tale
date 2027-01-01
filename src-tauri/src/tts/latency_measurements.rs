@@ -20,7 +20,8 @@ use super::{
     CancelToken, PcmBuffer, SynthesisRequest, TtsEngine, kokoro::KokoroProvider, piper::PiperEngine,
 };
 use crate::audio::{
-    AudioCache, AudioQueue, AudioSink, PlaybackKey, QueueLimits, Sound, Utterance, VoiceSettings,
+    AudioCache, AudioQueue, AudioSink, Enhancement, PlaybackKey, QueueLimits, Sound, Utterance,
+    VoiceSettings,
 };
 use crate::document::SentenceLocator;
 use crate::voices::{DEFAULT_VOICE_ID, verify_installed};
@@ -81,7 +82,7 @@ fn measure_first_audio(root: &Path, other: &str) {
                 Arc::clone(&engine),
                 Sound {
                     voice: voice(DEFAULT_VOICE_ID),
-                    enhance: true,
+                    enhancement: Enhancement::On,
                 },
                 QueueLimits::default(),
                 |_| Appends(sender),
@@ -260,7 +261,7 @@ fn measure_cache_hit(engine: Arc<dyn TtsEngine>) {
         engine,
         Sound {
             voice,
-            enhance: false,
+            enhancement: Enhancement::Off,
         },
         QueueLimits::default(),
         Arc::new(AudioCache::default()),

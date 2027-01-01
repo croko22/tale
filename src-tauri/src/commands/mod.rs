@@ -17,7 +17,7 @@ use tauri_specta::{Builder, collect_commands};
 
 use crate::app::StartupState;
 use crate::appearance::{Appearance, Theme};
-use crate::audio::VoiceSettings;
+use crate::audio::{Enhancement, VoiceSettings};
 use crate::content::{BookPage, Chapter};
 use crate::display::{self, InterfaceScale};
 use crate::error;
@@ -860,7 +860,7 @@ async fn narration_set_volume_limit(
     .await
 }
 
-/// Turns the speech enhancement on or off, live and for future sessions.
+/// Changes the speech enhancement, live and for future sessions.
 ///
 /// # Errors
 /// Returns an [`error::AppError`] for a database write or queue failure.
@@ -868,11 +868,11 @@ async fn narration_set_volume_limit(
 #[specta::specta]
 async fn narration_set_enhancement(
     app: tauri::AppHandle,
-    enabled: bool,
+    enhancement: Enhancement,
 ) -> Result<(), error::AppError> {
     run_blocking(move || {
         let narration = app.state::<narration::Narration>();
-        narration.set_enhancement(enabled)
+        narration.set_enhancement(enhancement)
     })
     .await
 }
@@ -1114,6 +1114,7 @@ pub(crate) fn specta_builder() -> Builder<tauri::Wry> {
         ])
         .typ::<error::AppError>()
         .typ::<Appearance>()
+        .typ::<Enhancement>()
         .typ::<Theme>()
         .typ::<db::Book>()
         .typ::<db::BookFormat>()
