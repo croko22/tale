@@ -57,7 +57,13 @@ async function openApp(page: Page, document = whitePdf()) {
       narration_providers: () => [],
       read_pdf_source: () => pdf,
       set_book_progress: () => book,
-      voice_settings: () => ({ voice: null, rate: null, volume: 1, volume_limit: 1 }),
+      voice_settings: () => ({
+        voice: null,
+        rate: null,
+        volume: 1,
+        volume_limit: 1,
+        enhancement: "on",
+      }),
       narration_set_volume: () => null,
       narration_set_volume_limit: () => null,
     };

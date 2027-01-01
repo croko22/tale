@@ -1,5 +1,6 @@
 //! Post-processing of one synthesized sentence: rumble removal, loudness
-//! leveling, gentle compression and peak limiting.
+//! leveling, compression and peak limiting, and for the voice boost also an
+//! equalizer for clarity.
 //!
 //! The whole sentence is in memory, so the limiter looks ahead by reading later
 //! samples: nothing is delayed and the length never changes.
@@ -17,25 +18,25 @@ const MIN_SAMPLE_RATE: u32 = 8_000;
 /// High-pass corner: under the lowest speaking voices (about 85 Hz) by little
 /// enough to keep them, and 16 dB down at 30 Hz.
 const HIGH_PASS_HZ: f64 = 75.0;
-/// Loudness every sentence is moved to (AES TD1008 speech level). -16 LUFS was
-/// tried first and needed up to 5.7 dB of limiting on real voices.
+/// Loudness every sentence is moved to before compression (AES TD1008 speech
+/// level), and where [`ENHANCE`] leaves it. -16 LUFS was tried first and needed
+/// up to 5.7 dB of limiting on real voices.
 const TARGET_LUFS: f64 = -18.0;
-/// Most a sentence is turned up: enough for a voice 18 dB under the target.
+/// Most a sentence is turned up to level it: enough for a voice 18 dB under the
+/// target.
 const MAX_BOOST_DB: f64 = 18.0;
 /// Most a sentence is turned down.
 const MAX_CUT_DB: f64 = 20.0;
 /// Quieter than this is silence or hiss and gets no gain.
 const SILENCE_LUFS: f64 = -50.0;
-/// Compression starts here, 4 dB over the target: the loud syllables.
-const THRESHOLD_DB: f64 = -14.0;
-/// 2:1, the usual gentle ratio for speech.
-const RATIO: f64 = 2.0;
 /// Width of the soft knee around the threshold.
 const KNEE_DB: f64 = 6.0;
-/// Slow enough to leave consonant onsets, fast enough to catch a syllable.
-const ATTACK_SECONDS: f64 = 0.010;
 /// Longer than a pitch period and near a syllable, so the gain does not pump.
 const RELEASE_SECONDS: f64 = 0.150;
+/// Level of a gap between words, for speech at [`TARGET_LUFS`].
+const PAUSE_DB: f64 = -42.0;
+const PAUSE_FRAME_SECONDS: f64 = 0.010;
+const PAUSE_MARGIN: usize = 4;
 /// -1 dBFS, the headroom EBU R128 asks for.
 pub(crate) const CEILING: f32 = 0.891_250_9;
 /// How early the limiter starts turning down before a peak.
@@ -44,6 +45,51 @@ const LOOKAHEAD_SECONDS: f64 = 0.005;
 const LIMITER_RELEASE_SECONDS: f64 = 0.050;
 /// Ramp on both edges, short against the silence kept around a sentence.
 const FADE_SECONDS: f64 = 0.003;
+
+/// How strongly a sentence is processed.
+pub(crate) struct Profile {
+    /// Bells as center in hertz, gain in decibels, and Q.
+    bells: &'static [(f64, f64, f64)],
+    /// Where compression starts, for speech at [`TARGET_LUFS`].
+    threshold_db: f64,
+    ratio: f64,
+    attack_seconds: f64,
+    /// Most gain compression may be made up with, counting the leveling.
+    max_gain_db: f64,
+    /// Most the gaps between words are turned down before compression, which
+    /// would otherwise bring up their hiss.
+    pause_cut_db: f64,
+    /// Loudness after makeup gain.
+    target_lufs: f64,
+}
+
+/// An even level that still sounds natural.
+pub(crate) const ENHANCE: Profile = Profile {
+    bells: &[],
+    // 4 dB over the target: the loud syllables.
+    threshold_db: -14.0,
+    // The usual gentle ratio for speech.
+    ratio: 2.0,
+    // Slow enough to leave consonant onsets, fast enough to catch a syllable.
+    attack_seconds: 0.010,
+    max_gain_db: MAX_BOOST_DB,
+    pause_cut_db: 0.0,
+    target_lufs: TARGET_LUFS,
+};
+
+/// Words that stay clear in a noisy place or from a dull voice.
+pub(crate) const BOOST: Profile = Profile {
+    // Less of what muddies vowels, more of what carries consonants.
+    bells: &[(250.0, -2.0, 1.0), (3_000.0, 4.0, 0.8)],
+    // Low enough to even out quiet syllables too.
+    threshold_db: -20.0,
+    ratio: 3.0,
+    // Catches consonants the equalizer lifted, which the limiter would hit hard.
+    attack_seconds: 0.001,
+    max_gain_db: 26.0,
+    pause_cut_db: 6.0,
+    target_lufs: -14.0,
+};
 
 /// What one pass changed, for measurements.
 #[derive(Debug, Clone, Copy, Default)]
@@ -61,7 +107,7 @@ pub(crate) struct Report {
 ///
 /// Audio under 8 kHz is returned unchanged, apart from non-finite samples,
 /// which always become silence.
-pub(crate) fn enhance(samples: &mut [f32], sample_rate: u32) -> Report {
+pub(crate) fn enhance(samples: &mut [f32], sample_rate: u32, profile: &Profile) -> Report {
     for sample in samples.iter_mut().filter(|sample| !sample.is_finite()) {
         *sample = 0.0;
     }
@@ -70,18 +116,28 @@ pub(crate) fn enhance(samples: &mut [f32], sample_rate: u32) -> Report {
     }
     let rate = f64::from(sample_rate);
     high_pass(rate).apply(samples);
+    for &(hertz, gain_db, q) in profile.bells {
+        bell(rate, hertz, gain_db, q).apply(samples);
+    }
 
     // Level first, so the compressor threshold means the same for every voice.
     let level = integrated_loudness(samples, sample_rate).filter(|lufs| *lufs > SILENCE_LUFS);
     let gain_db = level.map_or(0.0, |lufs| bounded(TARGET_LUFS - lufs));
     apply_gain(samples, gain_db);
 
-    let compressor_db = compress(samples, rate);
-    // Makeup: restore what compression took, within the same total bounds.
+    if profile.pause_cut_db > 0.0 {
+        soften_pauses(samples, rate, profile.pause_cut_db);
+    }
+    let compressor_db = compress(samples, rate, profile);
+    // Makeup: restore what compression took and go on to the target. The bounds
+    // move with the target, so a louder one is not taken from a quiet voice.
     if level.is_some()
         && let Some(lufs) = integrated_loudness(samples, sample_rate)
     {
-        apply_gain(samples, bounded(gain_db + TARGET_LUFS - lufs) - gain_db);
+        let raise_db = profile.target_lufs - TARGET_LUFS;
+        let total_db = (gain_db + TARGET_LUFS - lufs).clamp(-MAX_CUT_DB, profile.max_gain_db);
+        let makeup_db = total_db - gain_db;
+        apply_gain(samples, makeup_db + raise_db);
     }
 
     let (limited, limiter_db) = limit(samples, rate);
@@ -138,6 +194,19 @@ fn high_pass(rate: f64) -> Biquad {
             2.0 * (k * k - 1.0) / a0,
             (1.0 - k / FRAC_1_SQRT_2 + k * k) / a0,
         ],
+    }
+}
+
+/// A bell that changes the level around `hertz` by `gain_db` (RBJ cookbook).
+fn bell(rate: f64, hertz: f64, gain_db: f64, q: f64) -> Biquad {
+    let gain = 10.0_f64.powf(gain_db / 40.0);
+    let angle = 2.0 * PI * hertz / rate;
+    let alpha = angle.sin() / (2.0 * q);
+    let a0 = 1.0 + alpha / gain;
+    let middle = -2.0 * angle.cos() / a0;
+    Biquad {
+        b: [(1.0 + alpha * gain) / a0, middle, (1.0 - alpha * gain) / a0],
+        a: [middle, (1.0 - alpha / gain) / a0],
     }
 }
 
@@ -218,15 +287,45 @@ fn smoothing(seconds: f64, rate: f64) -> f64 {
     (-1.0 / (seconds * rate)).exp()
 }
 
+/// Turns down what stays under [`PAUSE_DB`], a decibel for each decibel, by at
+/// most `most_db`. Words keep [`PAUSE_MARGIN`] frames on both sides, so soft
+/// starts and endings are not cut.
+fn soften_pauses(samples: &mut [f32], rate: f64, most_db: f64) {
+    let frame = ((rate * PAUSE_FRAME_SECONDS).round() as usize).max(1);
+    let cuts: Vec<f64> = samples
+        .chunks(frame)
+        .map(|chunk| {
+            let power = chunk.iter().map(|&x| f64::from(x).powi(2)).sum::<f64>();
+            let level = 10.0 * (power / chunk.len() as f64).log10();
+            (PAUSE_DB - level).clamp(0.0, most_db)
+        })
+        .collect();
+    let cuts: Vec<f64> = (0..cuts.len())
+        .map(|i| {
+            let end = (i + PAUSE_MARGIN + 1).min(cuts.len());
+            let near = &cuts[i.saturating_sub(PAUSE_MARGIN)..end];
+            near.iter().copied().fold(most_db, f64::min)
+        })
+        .collect();
+    // Glide between the middles of the frames.
+    for (i, sample) in samples.iter_mut().enumerate() {
+        let position = (i as f64 / frame as f64 - 0.5).clamp(0.0, (cuts.len() - 1) as f64);
+        let (left, part) = (position as usize, position.fract());
+        let right = (left + 1).min(cuts.len() - 1);
+        let cut = cuts[left] + part * (cuts[right] - cuts[left]);
+        *sample = (f64::from(*sample) * 10.0_f64.powf(-cut / 20.0)) as f32;
+    }
+}
+
 /// Feed-forward soft-knee compressor with the reduction smoothed in decibels
 /// (Giannoulis, Massberg and Reiss, JAES 2012). Returns the deepest reduction.
-fn compress(samples: &mut [f32], rate: f64) -> f32 {
-    let attack = smoothing(ATTACK_SECONDS, rate);
+fn compress(samples: &mut [f32], rate: f64, profile: &Profile) -> f32 {
+    let attack = smoothing(profile.attack_seconds, rate);
     let release = smoothing(RELEASE_SECONDS, rate);
-    let slope = 1.0 - 1.0 / RATIO;
+    let slope = 1.0 - 1.0 / profile.ratio;
     let (mut reduction, mut deepest) = (0.0_f64, 0.0_f64);
     for sample in samples {
-        let over = 20.0 * f64::from(sample.abs()).log10() - THRESHOLD_DB;
+        let over = 20.0 * f64::from(sample.abs()).log10() - profile.threshold_db;
         let wanted = if over <= -KNEE_DB / 2.0 {
             0.0
         } else if over < KNEE_DB / 2.0 {
@@ -311,7 +410,13 @@ mod tests {
 
     fn enhanced(samples: &[f32], rate: u32) -> Vec<f32> {
         let mut output = samples.to_vec();
-        enhance(&mut output, rate);
+        enhance(&mut output, rate, &ENHANCE);
+        output
+    }
+
+    fn boosted(samples: &[f32], rate: u32) -> Vec<f32> {
+        let mut output = samples.to_vec();
+        enhance(&mut output, rate, &BOOST);
         output
     }
 
@@ -399,7 +504,7 @@ mod tests {
         assert!(lift <= MAX_BOOST_DB + 0.1, "{lift}");
         let huge = tone(RATE, 500.0, 40.0, 48_000);
         let mut output = huge.clone();
-        enhance(&mut output, RATE);
+        enhance(&mut output, RATE, &ENHANCE);
         // Only MAX_CUT_DB is taken, so this stays well above the target.
         let read = loudness(&output, RATE);
         assert!(read > TARGET_LUFS + 6.0, "{read}");
@@ -478,6 +583,69 @@ mod tests {
     }
 
     #[test]
+    fn the_boost_is_louder_clearer_and_more_even() {
+        let input = speech(RATE, 0.2, 3.0);
+        let (plain, boost) = (enhanced(&input, RATE), boosted(&input, RATE));
+        let gain = loudness(&boost, RATE) - loudness(&plain, RATE);
+        assert!(gain >= 3.0, "{gain}");
+
+        // Steady tones too quiet to be compressed show the equalizer alone.
+        let change = |hertz: f32| {
+            let soft = tone(RATE, hertz, 0.001, 24_000);
+            let mut output = soft.clone();
+            enhance(&mut output, RATE, &BOOST);
+            component(&output, RATE, hertz.into()) - component(&soft, RATE, hertz.into())
+        };
+        let level = change(1_000.0);
+        assert!(change(3_000.0) - level > 2.5, "{}", change(3_000.0) - level);
+        assert!(change(250.0) - level < -1.5, "{}", change(250.0) - level);
+
+        // A quiet syllable after a loud one is closer to it.
+        let mut uneven = tone(RATE, 500.0, 0.4, 48_000);
+        uneven[24_000..].iter_mut().for_each(|x| *x *= 0.25);
+        let drop = |x: &[f32]| peak(&x[12_000..20_000]) / peak(&x[36_000..44_000]);
+        assert!(drop(&boosted(&uneven, RATE)) < 0.75 * drop(&enhanced(&uneven, RATE)));
+    }
+
+    #[test]
+    fn the_boost_keeps_the_length_the_ceiling_and_silence() {
+        let mut spiky = speech(RATE, 0.1, 2.0);
+        spiky[10_000] = 30.0;
+        let hostile = vec![f32::NAN, f32::INFINITY, 0.5];
+        for input in [spiky, tone(RATE, 200.0, 8.0, 48_000), hostile, vec![]] {
+            for rate in [8_000, 16_000, 22_050, RATE, 48_000] {
+                let output = boosted(&input, rate);
+                assert_eq!(output.len(), input.len());
+                assert!(peak(&output) <= CEILING, "{rate}");
+                assert!(output.iter().all(|x| x.is_finite()), "{rate}");
+            }
+        }
+        assert_eq!(peak(&boosted(&vec![0.0; 48_000], RATE)), 0.0);
+    }
+
+    #[test]
+    fn softening_pauses_keeps_words_and_their_edges() {
+        // A word, a hissing gap, a word.
+        let mut input = tone(RATE, 500.0, 0.1, 72_000);
+        input[24_000..48_000].iter_mut().for_each(|x| *x *= 0.02);
+        let mut output = input.clone();
+        soften_pauses(&mut output, RATE.into(), 6.0);
+        let cut = |range: std::ops::Range<usize>| {
+            20.0 * (peak(&output[range.clone()]) / peak(&input[range])).log10()
+        };
+        assert!(
+            (cut(30_000..42_000) + 6.0).abs() < 0.1,
+            "{}",
+            cut(30_000..42_000)
+        );
+        // Words and 30 ms on each side are untouched.
+        let margin = RATE as usize * 3 / 100;
+        for range in [0..24_000 + margin, 48_000 - margin..72_000] {
+            assert_eq!(output[range.clone()], input[range]);
+        }
+    }
+
+    #[test]
     fn every_sample_rate_works_and_the_result_is_repeatable() {
         for rate in (8_000..=48_000).step_by(50) {
             let input = speech(rate, 0.2, 0.6);
@@ -488,6 +656,43 @@ mod tests {
             assert!((read - TARGET_LUFS).abs() < 1.5, "{rate}: {read}");
             assert_eq!(output, enhanced(&input, rate), "{rate}");
         }
+    }
+
+    /// Level of the quietest twentieth of a sentence, where hiss would show.
+    #[cfg(feature = "neural-tts")]
+    fn pauses(samples: &[f32], rate: u32) -> f32 {
+        let mut levels: Vec<f32> = samples
+            .chunks_exact(rate as usize / 50)
+            .map(|block| block.iter().map(|x| x * x).sum::<f32>() / block.len() as f32)
+            .filter(|power| *power > 0.0)
+            .collect();
+        levels.sort_by(f32::total_cmp);
+        levels
+            .get(levels.len() / 20)
+            .map_or(f32::NAN, |x| 10.0 * x.log10())
+    }
+
+    /// Prints what the boost does to one sentence, and returns how much louder
+    /// it is than the same sentence `enhanced`.
+    #[cfg(feature = "neural-tts")]
+    fn measure_boost(label: &str, pcm: &crate::tts::PcmBuffer, enhanced: &[f32]) -> f64 {
+        let rate = pcm.sample_rate;
+        let mut boost = pcm.samples.to_vec();
+        let report = enhance(&mut boost, rate, &BOOST);
+        let gain = loudness(&boost, rate) - loudness(enhanced, rate);
+        println!(
+            "{label} boost: {gain:+.1} LU, peak {:.1} dBFS, compressor {:.1} dB, limiter {:.1} dB \
+             on {:.2}%, pauses {:.1} -> {:.1} -> {:.1} dBFS",
+            20.0 * peak(&boost).log10(),
+            report.compressor_db,
+            report.limiter_db,
+            100.0 * report.limited as f64 / boost.len() as f64,
+            pauses(&pcm.samples, rate),
+            pauses(enhanced, rate),
+            pauses(&boost, rate),
+        );
+        assert!(peak(&boost) <= CEILING);
+        gain
     }
 
     #[cfg(feature = "neural-tts")]
@@ -539,7 +744,7 @@ mod tests {
                 .unwrap();
             let (mut synthesis, mut processing) = (Duration::ZERO, Duration::ZERO);
             let (mut limited, mut total) = (0, 0);
-            let (mut sum_before, mut sum_after) = (0.0, 0.0);
+            let (mut sum_before, mut sum_after, mut louder) = (0.0, 0.0, 0.0);
             for (index, text) in SENTENCES.iter().enumerate() {
                 let start = Instant::now();
                 let pcm = engine
@@ -548,7 +753,7 @@ mod tests {
                 synthesis += start.elapsed();
                 let mut output = pcm.samples.to_vec();
                 let start = Instant::now();
-                let report = enhance(&mut output, pcm.sample_rate);
+                let report = enhance(&mut output, pcm.sample_rate, &ENHANCE);
                 processing += start.elapsed();
                 let (input, result) = (
                     loudness(&pcm.samples, pcm.sample_rate),
@@ -570,8 +775,11 @@ mod tests {
                     100.0 * report.limited as f64 / output.len() as f64,
                 );
                 assert!(peak(&output) <= CEILING);
+                louder += measure_boost(&format!("{voice} #{index}"), &pcm, &output);
             }
             let count = SENTENCES.len() as f64;
+            println!("{voice}: the boost adds {:+.1} LU", louder / count);
+            assert!(louder / count >= 3.0, "{voice}");
             before.push(sum_before / count);
             after.push(sum_after / count);
             println!(

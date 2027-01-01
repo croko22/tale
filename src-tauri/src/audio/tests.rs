@@ -186,7 +186,7 @@ fn voice(rate: f32) -> VoiceSettings {
 fn plain(voice: VoiceSettings) -> Sound {
     Sound {
         voice,
-        enhance: false,
+        enhancement: Enhancement::Off,
     }
 }
 
@@ -1177,26 +1177,42 @@ fn enhancement_is_off_until_asked_for_and_then_changes_the_audio() {
     let raw = h.sink.heard();
     assert_eq!(raw[0], -1.0, "the engine's audio was changed");
 
-    h.queue.set_enhancement(true).unwrap();
+    h.queue.set_enhancement(Enhancement::On).unwrap();
     let (generation, index) = h.expect_started();
     assert!(generation > raw_generation);
     assert_eq!(index, 0);
     h.sink.next_append();
-    let mut expected = raw.to_vec();
-    crate::tts::enhance::enhance(&mut expected, 22_050);
+    let processed = |profile| {
+        let mut samples = raw.to_vec();
+        enhance(&mut samples, 22_050, profile);
+        samples
+    };
+    let expected = processed(&enhance::ENHANCE);
     assert_ne!(expected[..], raw[..]);
     assert_eq!(h.sink.heard()[..], expected[..]);
     assert_eq!(next_texts(&starts, 2), ["s0", "s0"]);
 
-    // Both versions stay cached apart, so comparing them is instant.
-    h.queue.set_enhancement(false).unwrap();
+    h.queue.set_enhancement(Enhancement::Boost).unwrap();
+    h.expect_started();
+    h.sink.next_append();
+    let boosted = processed(&enhance::BOOST);
+    assert_ne!(boosted, expected);
+    assert_eq!(h.sink.heard()[..], boosted[..]);
+    assert_eq!(next_texts(&starts, 1), ["s0"]);
+
+    // Every version stays cached apart, so comparing them is instant.
+    h.queue.set_enhancement(Enhancement::Off).unwrap();
     h.expect_started();
     h.sink.next_append();
     assert_eq!(h.sink.heard()[..], raw[..]);
-    h.queue.set_enhancement(true).unwrap();
+    h.queue.set_enhancement(Enhancement::On).unwrap();
     h.expect_started();
     h.sink.next_append();
     assert_eq!(h.sink.heard()[..], expected[..]);
+    h.queue.set_enhancement(Enhancement::Boost).unwrap();
+    h.expect_started();
+    h.sink.next_append();
+    assert_eq!(h.sink.heard()[..], boosted[..]);
     assert!(starts.try_recv().is_err(), "cached audio was synthesized");
 }
 
@@ -1205,7 +1221,7 @@ fn a_new_queue_enhances_its_first_sentence_when_asked_to() {
     let engine = Arc::new(ToneEngine::new());
     engine.set_sample_rate(22_050);
     let sound = Sound {
-        enhance: true,
+        enhancement: Enhancement::On,
         ..plain(voice(1.0))
     };
     let (appended, received) = mpsc::channel();
@@ -1233,7 +1249,7 @@ fn changing_the_enhancement_drops_a_running_synthesis_of_the_other_version() {
     h.engine.hold("s0");
     h.queue.load(utterances(1), 0).unwrap();
     assert_eq!(next_texts(&starts, 1), ["s0"]);
-    h.queue.set_enhancement(true).unwrap();
+    h.queue.set_enhancement(Enhancement::On).unwrap();
     h.queue.flush();
     h.engine.release("s0");
     let generation = h.queue.control_generation().unwrap();
@@ -1245,12 +1261,12 @@ fn changing_the_enhancement_drops_a_running_synthesis_of_the_other_version() {
 #[test]
 fn changing_the_enhancement_keeps_pause_and_starts_nothing_when_idle() {
     let (h, starts) = enhanced_rig();
-    h.queue.set_enhancement(true).unwrap();
+    h.queue.set_enhancement(Enhancement::On).unwrap();
     h.assert_no_event();
     h.queue.pause().unwrap();
     h.queue.load(utterances(1), 0).unwrap();
     h.sink.next_append();
-    h.queue.set_enhancement(false).unwrap();
+    h.queue.set_enhancement(Enhancement::Off).unwrap();
     h.sink.next_append();
     h.assert_no_event();
     h.queue.resume().unwrap();
@@ -1258,7 +1274,7 @@ fn changing_the_enhancement_keeps_pause_and_starts_nothing_when_idle() {
 
     h.sink.finish();
     assert!(matches!(h.next_event(), PlaybackEvent::Ended { .. }));
-    h.queue.set_enhancement(true).unwrap();
+    h.queue.set_enhancement(Enhancement::On).unwrap();
     h.assert_no_event();
     assert_eq!(next_texts(&starts, 2), ["s0", "s0"]);
 }
@@ -1314,7 +1330,14 @@ fn random_controls_keep_one_ordered_generation_and_always_reach_the_end() {
             match choice {
                 0 => h.queue.seek(index).unwrap(),
                 1 => h.set_voice(if even { 1.0 } else { 2.0 }).unwrap(),
-                2 => h.queue.set_enhancement(even).unwrap(),
+                2 => h
+                    .queue
+                    .set_enhancement(if even {
+                        Enhancement::On
+                    } else {
+                        Enhancement::Off
+                    })
+                    .unwrap(),
                 3 => h.queue.pause().unwrap(),
                 4 => h.queue.resume().unwrap(),
                 5 => h.engine.hold(&format!("s{index}")),

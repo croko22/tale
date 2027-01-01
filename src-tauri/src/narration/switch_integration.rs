@@ -156,7 +156,7 @@ fn named_voice(voice: &str, rate: f32) -> VoiceSettings {
 fn plain(voice: &str) -> Sound {
     Sound {
         voice: named_voice(voice, 1.0),
-        enhance: false,
+        enhancement: Enhancement::Off,
     }
 }
 
@@ -794,20 +794,26 @@ fn lowering_the_volume_limit_turns_down_what_is_playing() {
 fn setting_enhancement_restarts_the_current_sentence_and_persists() {
     let it = integration();
     let before = it.next_append().generation;
-    assert_eq!(it.narration.voice_settings().unwrap().enhance, Some(true));
+    assert_eq!(
+        it.narration.voice_settings().unwrap().enhancement,
+        Enhancement::On
+    );
 
-    it.narration.set_enhancement(false).unwrap();
+    it.narration.set_enhancement(Enhancement::Off).unwrap();
     let generation = it.generation();
     assert!(generation > before);
     assert_eq!(it.session_generation(), generation);
     assert_eq!(it.next_append().generation, generation);
-    assert!(!it.narration.enhancement().unwrap());
+    assert_eq!(it.narration.enhancement().unwrap(), Enhancement::Off);
 
     // Without a queue the choice is still stored for the next start.
     let idle = dormant();
-    idle.narration.set_enhancement(false).unwrap();
-    idle.narration.set_enhancement(true).unwrap();
-    assert_eq!(idle.narration.voice_settings().unwrap().enhance, Some(true));
+    idle.narration.set_enhancement(Enhancement::Off).unwrap();
+    idle.narration.set_enhancement(Enhancement::On).unwrap();
+    assert_eq!(
+        idle.narration.voice_settings().unwrap().enhancement,
+        Enhancement::On
+    );
 }
 
 #[test]

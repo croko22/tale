@@ -338,7 +338,8 @@ impl Source for Notifying {
 mod tests {
     use super::*;
     use crate::audio::{
-        AudioQueue, Message, PlaybackEvent, QueueLimits, Sound, Utterance, VoiceSettings,
+        AudioQueue, Enhancement, Message, PlaybackEvent, QueueLimits, Sound, Utterance,
+        VoiceSettings,
     };
     use crate::document::SentenceLocator;
     use crate::tts::{
@@ -584,7 +585,7 @@ mod tests {
                     voice: "silence".into(),
                     rate: 1.0,
                 },
-                enhance: false,
+                enhancement: Enhancement::Off,
             },
             QueueLimits::default(),
             |notifier| RodioSink::new(device, notifier),

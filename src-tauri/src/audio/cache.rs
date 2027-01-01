@@ -124,20 +124,20 @@ fn cost(key: &AudioKey, buffer: &PcmBuffer) -> usize {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::audio::VoiceSettings;
+    use crate::audio::{Enhancement, VoiceSettings};
 
-    fn sound(voice: &str, rate: f32, enhance: bool) -> Sound {
+    fn sound(voice: &str, rate: f32, enhancement: Enhancement) -> Sound {
         let voice = VoiceSettings {
             voice: voice.into(),
             rate,
         };
-        Sound { voice, enhance }
+        Sound { voice, enhancement }
     }
 
     fn key(text: &str) -> AudioKey {
         AudioKey {
             engine: "engine".into(),
-            sound: sound("voice", 1.0, false),
+            sound: sound("voice", 1.0, Enhancement::On),
             text: text.into(),
         }
     }
@@ -162,15 +162,15 @@ mod tests {
                 ..key("a")
             },
             AudioKey {
-                sound: sound("other", 1.0, false),
+                sound: sound("other", 1.0, Enhancement::On),
                 ..key("a")
             },
             AudioKey {
-                sound: sound("voice", 1.000_000_1, false),
+                sound: sound("voice", 1.000_000_1, Enhancement::On),
                 ..key("a")
             },
             AudioKey {
-                sound: sound("voice", 1.0, true),
+                sound: sound("voice", 1.0, Enhancement::Boost),
                 ..key("a")
             },
             key("b"),

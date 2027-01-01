@@ -19,8 +19,8 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 
 use crate::audio::{
-    AudioCache, AudioQueue, AudioSink, AudioState, MAX_VOLUME, PlaybackEvent, QueueLimits,
-    SinkNotifier, Sound, Utterance, VoiceSettings, validate_volume,
+    AudioCache, AudioQueue, AudioSink, AudioState, Enhancement, MAX_VOLUME, PlaybackEvent,
+    QueueLimits, SinkNotifier, Sound, Utterance, VoiceSettings, validate_volume,
 };
 use crate::document::SentenceLocator;
 use crate::error::AppError;
@@ -41,6 +41,7 @@ const VOLUME_LIMIT_SETTING_KEY: &str = "voice.volume_limit";
 /// How far the volume can be allowed to go; the first one is the default.
 const VOLUME_LIMITS: [f32; 3] = [1.0, 1.5, MAX_VOLUME];
 const ENHANCE_SETTING_KEY: &str = "voice.enhance";
+const BOOST_SETTING_KEY: &str = "voice.boost";
 
 const FAVORITE_VOICES_SETTING_KEY: &str = "voice.favorites";
 const MAX_FAVORITE_VOICES: usize = 256;
@@ -87,8 +88,8 @@ pub struct StoredVoiceSettings {
     pub volume: Option<f32>,
     /// Loudest volume the user allows: 1.0, 1.5, or 2.0.
     pub volume_limit: Option<f32>,
-    /// Whether synthesized speech is enhanced; on unless turned off.
-    pub enhance: Option<bool>,
+    /// How synthesized speech is processed; on unless changed.
+    pub enhancement: Enhancement,
 }
 
 /// Parses a stored volume, falling back to full volume when missing or invalid.
@@ -115,9 +116,19 @@ fn stored_volume(connection: &rusqlite::Connection) -> Result<(f32, f32), AppErr
     Ok((limit, parse_volume(volume.as_deref()).min(limit)))
 }
 
-/// Enhancement is on unless it was explicitly turned off.
-fn parse_enhancement(value: Option<&str>) -> bool {
-    value != Some("false")
+/// Reads the enhancement: on unless it was explicitly turned off, and boosted
+/// only when that was explicitly turned on.
+fn stored_enhancement(connection: &rusqlite::Connection) -> Result<Enhancement, AppError> {
+    let is = |key, wanted| -> Result<bool, AppError> {
+        Ok(db::setting(connection, key)?.as_deref() == Some(wanted))
+    };
+    Ok(if is(ENHANCE_SETTING_KEY, "false")? {
+        Enhancement::Off
+    } else if is(BOOST_SETTING_KEY, "true")? {
+        Enhancement::Boost
+    } else {
+        Enhancement::On
+    })
 }
 
 /// Source-addressed speech, including the existing opaque EPUB checkpoint.
@@ -559,13 +570,12 @@ impl Narration {
                 .and_then(|value| value.parse::<f32>().ok())
                 .filter(|rate| rate.is_finite());
             let (volume_limit, volume) = stored_volume(connection)?;
-            let enhance = crate::infra::db::setting(connection, ENHANCE_SETTING_KEY)?;
             Ok(StoredVoiceSettings {
                 voice,
                 rate,
                 volume: Some(volume),
                 volume_limit: Some(volume_limit),
-                enhance: Some(parse_enhancement(enhance.as_deref())),
+                enhancement: stored_enhancement(connection)?,
             })
         })
     }
@@ -670,29 +680,35 @@ impl Narration {
         self.save_volume(volume)
     }
 
-    /// Reads whether speech is enhanced, on when missing or invalid.
+    /// Reads how speech is enhanced, on when missing or invalid.
     ///
     /// # Errors
     /// Returns database errors.
-    pub fn enhancement(&self) -> Result<bool, AppError> {
-        self.database.with(|connection| {
-            let value = db::setting(connection, ENHANCE_SETTING_KEY)?;
-            Ok(parse_enhancement(value.as_deref()))
-        })
+    pub fn enhancement(&self) -> Result<Enhancement, AppError> {
+        self.database
+            .with(|connection| stored_enhancement(connection))
     }
 
-    /// Persists whether speech is enhanced and restarts the current sentence of
+    /// Persists how speech is enhanced and restarts the current sentence of
     /// a live queue with it. Without a queue the next session uses it.
     ///
     /// # Errors
     /// Returns database errors and queue control errors.
-    pub fn set_enhancement(&self, enabled: bool) -> Result<(), AppError> {
+    pub fn set_enhancement(&self, enhancement: Enhancement) -> Result<(), AppError> {
         // As for the volume, a start in progress reads the stored value.
         let _operation = self.operation()?;
         self.database.with(|connection| {
-            db::set_setting(connection, ENHANCE_SETTING_KEY, &enabled.to_string())
+            // Two settings, so a build without the boost still reads the first.
+            let transaction = connection.transaction()?;
+            let (enhance, boost) = (
+                enhancement != Enhancement::Off,
+                enhancement == Enhancement::Boost,
+            );
+            db::set_setting(&transaction, ENHANCE_SETTING_KEY, &enhance.to_string())?;
+            db::set_setting(&transaction, BOOST_SETTING_KEY, &boost.to_string())?;
+            Ok(transaction.commit()?)
         })?;
-        self.adjust_queue(|queue| queue.set_enhancement(enabled))
+        self.adjust_queue(|queue| queue.set_enhancement(enhancement))
     }
 
     fn session(&self) -> Result<MutexGuard<'_, Option<Session>>, AppError> {
@@ -812,7 +828,7 @@ impl Narration {
                 voice: request.voice.clone(),
                 rate: request.rate,
             },
-            enhance: self.enhancement()?,
+            enhancement: self.enhancement()?,
         })
     }
 
@@ -1252,31 +1268,54 @@ mod tests {
             rate: 1.5,
             ..request()
         };
-        for enhance in [true, false] {
-            narration.set_enhancement(enhance).unwrap();
+        for enhancement in [Enhancement::Boost, Enhancement::On, Enhancement::Off] {
+            narration.set_enhancement(enhancement).unwrap();
             let voice = VoiceSettings {
                 voice: "english".into(),
                 rate: 1.5,
             };
-            assert_eq!(narration.sound(&request).unwrap(), Sound { voice, enhance });
+            assert_eq!(
+                narration.sound(&request).unwrap(),
+                Sound { voice, enhancement }
+            );
         }
     }
 
     #[test]
     fn enhancement_defaults_to_on_and_survives_reopening() {
         let scratch = tempfile::tempdir().unwrap();
-        {
-            let (database, narration) = narration_at(scratch.path());
-            assert!(narration.enhancement().unwrap());
-            database
-                .with(|connection| db::set_setting(connection, "voice.enhance", "maybe"))
-                .unwrap();
-            assert!(narration.enhancement().unwrap());
-            narration.set_enhancement(false).unwrap();
+        for chosen in [Enhancement::Boost, Enhancement::On, Enhancement::Off] {
+            {
+                let (_database, narration) = narration_at(scratch.path());
+                if chosen == Enhancement::Boost {
+                    assert_eq!(narration.enhancement().unwrap(), Enhancement::On);
+                }
+                narration.set_enhancement(chosen).unwrap();
+            }
+            let (_database, reopened) = narration_at(scratch.path());
+            assert_eq!(reopened.enhancement().unwrap(), chosen);
+            assert_eq!(reopened.voice_settings().unwrap().enhancement, chosen);
         }
-        let (_database, reopened) = narration_at(scratch.path());
-        assert!(!reopened.enhancement().unwrap());
-        assert_eq!(reopened.voice_settings().unwrap().enhance, Some(false));
+    }
+
+    #[test]
+    fn stored_enhancement_settings_from_other_builds_are_understood() {
+        let scratch = tempfile::tempdir().unwrap();
+        let (database, narration) = narration_at(scratch.path());
+        for (enhance, boost, expected) in [
+            ("maybe", "maybe", Enhancement::On),
+            ("true", "true", Enhancement::Boost),
+            // An earlier build turned the enhancement off and left the boost.
+            ("false", "true", Enhancement::Off),
+        ] {
+            database
+                .with(|connection| {
+                    db::set_setting(connection, "voice.enhance", enhance)?;
+                    db::set_setting(connection, "voice.boost", boost)
+                })
+                .unwrap();
+            assert_eq!(narration.enhancement().unwrap(), expected);
+        }
     }
 
     #[test]

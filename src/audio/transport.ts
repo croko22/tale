@@ -1,3 +1,4 @@
+import type { Enhancement } from "../bindings";
 import type { PlaybackChunk } from "./chunks";
 
 export type NarrationBook = { id: number; title: string; contentHash: string };
@@ -35,7 +36,7 @@ export type TransportGateway = {
   seek(index: number): Promise<unknown>;
   stop(): Promise<unknown>;
   setVoice(voice: string, rate: number): Promise<unknown>;
-  setEnhancement(enabled: boolean): Promise<unknown>;
+  setEnhancement(enhancement: Enhancement): Promise<unknown>;
 };
 
 export type TransportState = {
@@ -349,8 +350,8 @@ export function createTransport(gateway: TransportGateway, listener: TransportLi
   }
 
   /** Changes the enhancement of this and later sessions. */
-  function setEnhancement(enabled: boolean) {
-    return resynthesize(() => gateway.setEnhancement(enabled));
+  function setEnhancement(enhancement: Enhancement) {
+    return resynthesize(() => gateway.setEnhancement(enhancement));
   }
 
   return {

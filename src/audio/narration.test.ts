@@ -943,7 +943,7 @@ describe("playback volume", () => {
     await n.setVolume(0.2);
     expect([n.status(), n.error()]).toEqual(["playing", "not saved"]);
     vi.mocked(gateway.setEnhancement).mockRejectedValueOnce(new Error("no change"));
-    await n.setEnhancement(false);
+    await n.setEnhancement("off");
     expect([n.status(), n.error()]).toEqual(["playing", "no change"]);
     dispose();
   });
@@ -1072,13 +1072,13 @@ describe("voice enhancement", () => {
   it("is on by default and follows the stored choice", async () => {
     const missing = setup();
     await missing.controller.loadProviders();
-    expect(missing.controller.enhancement()).toBe(true);
+    expect(missing.controller.enhancement()).toBe("on");
     missing.dispose();
 
     const stored = setup();
-    vi.mocked(stored.gateway.settings).mockResolvedValue({ enhance: false });
+    vi.mocked(stored.gateway.settings).mockResolvedValue({ enhancement: "off" });
     await stored.controller.loadProviders();
-    expect(stored.controller.enhancement()).toBe(false);
+    expect(stored.controller.enhancement()).toBe("off");
     expect(stored.gateway.setEnhancement).not.toHaveBeenCalled();
     stored.dispose();
   });
@@ -1089,26 +1089,26 @@ describe("voice enhancement", () => {
     vi.mocked(gateway.setEnhancement).mockImplementation(
       () => new Promise<void>((resolve) => finish.push(resolve)),
     );
-    const off = n.setEnhancement(false);
-    expect(n.enhancement()).toBe(false);
-    const on = n.setEnhancement(true);
-    expect(n.enhancement()).toBe(true);
+    const off = n.setEnhancement("off");
+    expect(n.enhancement()).toBe("off");
+    const on = n.setEnhancement("boost");
+    expect(n.enhancement()).toBe("boost");
     await vi.waitFor(() => expect(gateway.setEnhancement).toHaveBeenCalledTimes(1));
     finish[0]();
     await off;
     await vi.waitFor(() => expect(finish).toHaveLength(2));
     finish[1]();
     await on;
-    expect(vi.mocked(gateway.setEnhancement).mock.calls).toEqual([[false], [true]]);
-    expect(n.enhancement()).toBe(true);
+    expect(vi.mocked(gateway.setEnhancement).mock.calls).toEqual([["off"], ["boost"]]);
+    expect(n.enhancement()).toBe("boost");
     dispose();
   });
 
   it("restores the saved choice and reports a failure", async () => {
     const { controller: n, gateway, dispose } = setup();
     vi.mocked(gateway.setEnhancement).mockRejectedValueOnce(new Error("not saved"));
-    await n.setEnhancement(false);
-    expect(n.enhancement()).toBe(true);
+    await n.setEnhancement("off");
+    expect(n.enhancement()).toBe("on");
     expect(n.error()).toBe("not saved");
     dispose();
   });
@@ -1119,7 +1119,7 @@ describe("voice enhancement", () => {
       expect(n.status()).toBe("preparing");
       started(0);
     });
-    await n.setEnhancement(false);
+    await n.setEnhancement("off");
     expect(n.status()).toBe("playing");
     dispose();
   });
@@ -1127,7 +1127,7 @@ describe("voice enhancement", () => {
   it("keeps a paused narration paused", async () => {
     const { controller: n, dispose } = await playing();
     await n.pause();
-    await n.setEnhancement(false);
+    await n.setEnhancement("off");
     expect(n.status()).toBe("paused");
     dispose();
   });

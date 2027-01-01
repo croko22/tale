@@ -85,7 +85,7 @@ fn queue(drops: Arc<AtomicUsize>) -> (AudioQueue, mpsc::Receiver<()>) {
                 voice: "v".into(),
                 rate: 1.0,
             },
-            enhance: false,
+            enhancement: Enhancement::Off,
         },
         QueueLimits::default(),
         |_| Sink(drops),

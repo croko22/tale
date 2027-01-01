@@ -61,10 +61,12 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use cache::AudioKey;
+use serde::{Deserialize, Serialize};
+use specta::Type;
 
 use crate::document::SentenceLocator;
 use crate::error::AppError;
-use crate::tts::enhance::enhance;
+use crate::tts::enhance::{self, enhance};
 use crate::tts::{CancelToken, PcmBuffer, TtsEngine};
 
 /// One sentence to speak, with the locator that progress reports.
@@ -85,6 +87,29 @@ pub struct VoiceSettings {
     pub rate: f32,
 }
 
+/// How strongly synthesized speech is processed; each step includes the one before.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Type)]
+#[serde(rename_all = "lowercase")]
+pub enum Enhancement {
+    /// The engine's audio as it is.
+    Off,
+    /// Even loudness that still sounds natural.
+    #[default]
+    On,
+    /// Louder, more even, and clearer, for noisy places and dull voices.
+    Boost,
+}
+
+impl Enhancement {
+    fn profile(self) -> Option<&'static enhance::Profile> {
+        match self {
+            Self::Off => None,
+            Self::On => Some(&enhance::ENHANCE),
+            Self::Boost => Some(&enhance::BOOST),
+        }
+    }
+}
+
 /// Every setting that decides how a sentence sounds.
 ///
 /// Cached audio is identified by the whole value, and synthesis reads its
@@ -94,8 +119,8 @@ pub struct VoiceSettings {
 pub struct Sound {
     /// Who speaks, and how fast.
     pub voice: VoiceSettings,
-    /// Whether the speech enhancement runs on the engine's audio.
-    pub enhance: bool,
+    /// What is done to the engine's audio.
+    pub enhancement: Enhancement,
 }
 
 /// Loudest playback volume, 200%. Over 1.0 the sink holds peaks back.
@@ -262,7 +287,7 @@ enum Message {
     Seek(usize),
     SetVoice(Arc<dyn TtsEngine>, VoiceSettings),
     SetVolume(f32),
-    SetEnhancement(bool),
+    SetEnhancement(Enhancement),
     Pause,
     Resume,
     Stop,
@@ -441,13 +466,13 @@ impl AudioQueue {
         self.send(Message::SetVolume(volume))
     }
 
-    /// Turns the speech enhancement on or off, restarting the current sentence.
+    /// Changes the speech enhancement, restarting the current sentence.
     ///
     /// # Errors
     ///
     /// Returns [`AppError::Internal`] when the queue has stopped.
-    pub fn set_enhancement(&self, enabled: bool) -> Result<(), AppError> {
-        self.send(Message::SetEnhancement(enabled))
+    pub fn set_enhancement(&self, enhancement: Enhancement) -> Result<(), AppError> {
+        self.send(Message::SetEnhancement(enhancement))
     }
 
     /// Pauses at the current frame; prefetching continues within the limits.
@@ -538,10 +563,11 @@ fn synthesis_loop(jobs: &Receiver<Job>, results: &Sender<Message>) {
         } else {
             let mut result = job.engine.synthesize(&job.audio.request(), &job.cancel);
             if let Ok(buffer) = &mut result
-                && job.audio.sound.enhance
+                && let Some(profile) = job.audio.sound.enhancement.profile()
                 && buffer.channels == 1
             {
-                enhance(Arc::make_mut(&mut buffer.samples), buffer.sample_rate);
+                let samples = Arc::make_mut(&mut buffer.samples);
+                enhance(samples, buffer.sample_rate, profile);
             }
             result
         };
@@ -609,8 +635,8 @@ impl<S: AudioSink> Controller<S> {
                     }
                 }
                 Message::SetVolume(volume) => self.sink.set_volume(volume),
-                Message::SetEnhancement(enabled) => {
-                    self.sound.enhance = enabled;
+                Message::SetEnhancement(enhancement) => {
+                    self.sound.enhancement = enhancement;
                     if self.active {
                         self.restart(self.current);
                     }
