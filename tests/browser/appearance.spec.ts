@@ -57,7 +57,9 @@ async function openApp(page: Page, document = whitePdf()) {
       narration_providers: () => [],
       read_pdf_source: () => pdf,
       set_book_progress: () => book,
-      voice_settings: () => ({ voice: null, rate: null }),
+      voice_settings: () => ({ voice: null, rate: null, volume: 1, volume_limit: 1 }),
+      narration_set_volume: () => null,
+      narration_set_volume_limit: () => null,
     };
     let callbacks = 0;
     Object.assign(window, {
@@ -199,6 +201,36 @@ test("photos on a dark page keep their colors while paper and scans turn dark", 
   await page.getByRole("button", { name: "Light theme" }).click();
   await expect.poll(() => paper(page)).toEqual([255, 255, 255]);
   expect(distance(await at(110, 650), [200, 40, 40])).toBeLessThan(3);
+});
+
+test("the settings let the volume go to 200%, without leaving the book", async ({ page }) => {
+  await openApp(page);
+  await page.getByRole("button", { name: "Open Fixture" }).click();
+  await expect(page.locator(".pdf-canvas")).toBeVisible();
+  const volume = page.getByRole("slider", { name: "Volume" });
+  const player = page.getByRole("button", { name: "Playback settings" });
+
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await dialog.getByRole("radio", { name: "100%" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await expect(dialog.getByRole("radio", { name: "200%" })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeFocused();
+  await expect(page.locator(".pdf-canvas")).toBeVisible();
+
+  await player.click();
+  await volume.press("End");
+  await expect(page.getByText("200%")).toBeVisible();
+
+  // Lowering the limit takes the volume with it.
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await dialog.getByRole("radio", { name: "150%" }).check();
+  await page.keyboard.press("Escape");
+  if (!(await volume.isVisible())) await player.click();
+  await expect(volume).toHaveValue("150");
 });
 
 test("full screen leaves only the book and its player", async ({ page }) => {

@@ -43,6 +43,7 @@ function setup() {
     settings: vi.fn(async () => ({ voice: null, rate: null, volume: null })),
     saveSettings: vi.fn(async () => undefined),
     setVolume: vi.fn(async () => undefined),
+    setVolumeLimit: vi.fn(async () => undefined),
     setEnhancement: vi.fn(async () => undefined),
   };
   return createRoot((dispose) => {
@@ -554,6 +555,7 @@ describe("speaking-rate limits follow the provider owning the current voice", ()
       settings: vi.fn(async () => ({ voice: "af", rate: null })),
       saveSettings: vi.fn(async () => undefined),
       setVolume: vi.fn(async () => undefined),
+      setVolumeLimit: vi.fn(async () => undefined),
       setEnhancement: vi.fn(async () => undefined),
     };
     return createRoot((dispose) => {
@@ -635,6 +637,7 @@ describe("disabled providers never own narration settings", () => {
       settings: vi.fn(async () => settings),
       saveSettings: vi.fn(async () => undefined),
       setVolume: vi.fn(async () => undefined),
+      setVolumeLimit: vi.fn(async () => undefined),
       setEnhancement: vi.fn(async () => undefined),
     };
     return createRoot((dispose) => {
@@ -942,6 +945,56 @@ describe("playback volume", () => {
     vi.mocked(gateway.setEnhancement).mockRejectedValueOnce(new Error("no change"));
     await n.setEnhancement(false);
     expect([n.status(), n.error()]).toEqual(["playing", "no change"]);
+    dispose();
+  });
+
+  const loud = { voice: null, rate: null, volume: 1.8, volumeLimit: 2 };
+
+  it("goes up to the stored limit, and to 100% without one", async () => {
+    const { controller: n, gateway, dispose } = setup();
+    await n.setVolume(1.5);
+    expect(gateway.setVolume).not.toHaveBeenCalled();
+    expect(n.error()).toBe("Choose a volume between 0 and 100 percent.");
+
+    vi.mocked(gateway.settings).mockResolvedValue(loud);
+    await n.loadProviders();
+    expect([n.volume(), n.volumeLimit()]).toEqual([1.8, 2]);
+    await n.setVolume(1.5);
+    expect(gateway.setVolume).toHaveBeenCalledWith(1.5);
+
+    vi.mocked(gateway.settings).mockResolvedValue({ ...loud, volume: 0.5, volumeLimit: 7 });
+    await n.loadProviders();
+    expect([n.volume(), n.volumeLimit()]).toEqual([0.5, 1]);
+    dispose();
+  });
+
+  it("lowers a louder volume with the limit and keeps it lowered", async () => {
+    const { controller: n, gateway, dispose } = setup();
+    vi.mocked(gateway.settings).mockResolvedValue(loud);
+    await n.loadProviders();
+    const saving = n.setVolumeLimit(1.5);
+    expect([n.volume(), n.volumeLimit()]).toEqual([1.5, 1.5]);
+    expect(await saving).toBe(true);
+    expect(await n.setVolumeLimit(2)).toBe(true);
+    expect([n.volume(), n.volumeLimit()]).toEqual([1.5, 2]);
+    // The library lowered the volume itself; no second command repeats it.
+    expect(gateway.setVolume).not.toHaveBeenCalled();
+    dispose();
+  });
+
+  it("restores the limit and the volume when a limit cannot be saved", async () => {
+    const { controller: n, gateway, dispose } = setup();
+    vi.mocked(gateway.settings).mockResolvedValue(loud);
+    await n.loadProviders();
+    vi.mocked(gateway.setVolumeLimit).mockRejectedValue(new Error("not saved"));
+    expect(await n.setVolumeLimit(1)).toBe(false);
+    expect([n.volume(), n.volumeLimit(), n.error()]).toEqual([1.8, 2, "not saved"]);
+
+    // A failed choice must not leave its mark on the one that follows it.
+    vi.mocked(gateway.setVolumeLimit).mockRejectedValueOnce(new Error("not saved"));
+    vi.mocked(gateway.setVolumeLimit).mockResolvedValueOnce(undefined);
+    await Promise.all([n.setVolumeLimit(1), n.setVolumeLimit(1.5)]);
+    expect([n.volume(), n.volumeLimit()]).toEqual([1.5, 1.5]);
     dispose();
   });
 

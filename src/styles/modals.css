@@ -1,6 +1,7 @@
-/* || Import dialog */
+/* || Import and settings dialogs */
 
-.import-dialog {
+.import-dialog,
+.settings-dialog {
   position: fixed;
   inset: 0;
   width: min(480px, calc(100vw - 32px));
@@ -11,7 +12,8 @@
   color: var(--ink);
   box-shadow: 0 24px 80px var(--shadow);
 }
-.import-dialog::backdrop {
+.import-dialog::backdrop,
+.settings-dialog::backdrop {
   background: var(--scrim);
 }
 .dialog-close {
@@ -19,13 +21,38 @@
   top: var(--space-16);
   right: var(--space-16);
 }
-.import-dialog h2 {
+.import-dialog h2,
+.settings-dialog h2 {
   margin: 0 var(--space-40) var(--space-12) 0;
   font: 28px / 1.2 var(--font-book);
 }
 .import-dialog > p:not([class]) {
   margin: 0;
   color: var(--ink-soft);
+}
+.settings-dialog h3 {
+  margin: var(--space-16) 0 var(--space-12);
+  font-size: var(--text-m);
+}
+.settings-choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.settings-choice legend {
+  padding: 0;
+  font-size: var(--text-s);
+}
+.settings-choice-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-24);
+  margin: var(--space-8) 0;
+}
+.settings-choice p {
+  margin: 0;
+  color: var(--ink-soft);
+  font-size: var(--text-s);
 }
 .connection-note {
   display: flex;

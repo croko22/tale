@@ -166,6 +166,7 @@ const narrationGateway: NarrationGateway = {
   stop: async () => undefined,
   setVoice: async () => undefined,
   setVolume: async () => undefined,
+  setVolumeLimit: async () => undefined,
   setEnhancement: async () => undefined,
   settings: async () => ({ voice: "english", rate: 1 }),
   saveSettings: async () => undefined,

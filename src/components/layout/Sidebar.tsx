@@ -17,6 +17,8 @@ export function Sidebar(props: {
   readerOpen: boolean;
   count: (filter: LibraryFilter) => number;
   onNavigate: (filter: LibraryFilter) => void;
+  /** Opens the settings; without it the sidebar offers none. */
+  onSettings?: () => void;
 }) {
   const navigationId = createUniqueId();
   const narrowViewport = window.matchMedia?.("(max-width: 600px)");
@@ -87,6 +89,22 @@ export function Sidebar(props: {
           }}
         </For>
       </nav>
+      <Show when={props.onSettings}>
+        {(open) => (
+          <button
+            type="button"
+            class="sidebar-toggle"
+            aria-label="Settings"
+            title={collapsed() ? "Settings" : undefined}
+            onClick={() => open()()}
+          >
+            <Icon name="settings" />
+            <Show when={!collapsed()}>
+              <span>Settings</span>
+            </Show>
+          </button>
+        )}
+      </Show>
       <button
         type="button"
         class="sidebar-toggle"

@@ -10,6 +10,7 @@ import { LibraryView } from "./components/library/LibraryView";
 import { DropOverlay } from "./components/modals/DropOverlay";
 import { ImportDialog } from "./components/modals/ImportDialog";
 import { ImportNotice } from "./components/modals/ImportNotice";
+import { SettingsDialog } from "./components/modals/SettingsDialog";
 import { SampleReader } from "./components/reader/SampleReader";
 import { EpubReader } from "./epub/EpubReader";
 import { createLibrary, errorMessage } from "./library";
@@ -30,6 +31,7 @@ export default function App() {
   const appearance = createAppearance({ desktop, onError: library.reportError });
   const narration = desktop ? createNarration() : undefined;
   const [voiceSetup, setVoiceSetup] = createSignal(false);
+  const [settingsOpen, setSettingsOpen] = createSignal(false);
   const [startupError, setStartupError] = createSignal("");
   const importer = createBookImporter(library);
   const drop = createFileDrop({ onDrop: importer.importDrop, onError: library.reportError });
@@ -105,6 +107,7 @@ export default function App() {
             }
             library.navigate(filter);
           }}
+          onSettings={narration && (() => setSettingsOpen(true))}
         />
         <main class="workspace">
           <Switch>
@@ -189,6 +192,9 @@ export default function App() {
             />
           </Show>
         </main>
+        <Show when={settingsOpen() && narration}>
+          {(n) => <SettingsDialog narration={n()} onClose={() => setSettingsOpen(false)} />}
+        </Show>
         <Show when={drop.isDragging() && !importer.showImport()}>
           <DropOverlay />
         </Show>
