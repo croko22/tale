@@ -180,6 +180,42 @@ export const commands = {
 	 */
 	deleteBookPermanently: (id: number) => typedError<null, AppError>(__TAURI_INVOKE("delete_book_permanently", { id })),
 	/**
+	 *  Lists every highlight and note stored for one shelved book, ordered by id.
+	 * 
+	 *  # Errors
+	 * 
+	 *  Returns an [`error::AppError`] when the book is absent or trashed, or when
+	 *  the query fails.
+	 */
+	annotations: (id: number) => typedError<Annotation[], AppError>(__TAURI_INVOKE("annotations", { id })),
+	/**
+	 *  Validates and stores one highlight or note for a shelved book.
+	 * 
+	 *  # Errors
+	 * 
+	 *  Returns an [`error::AppError`] when the annotation is invalid, the book is
+	 *  absent or trashed, or the write fails.
+	 */
+	addAnnotation: (id: number, annotation: NewAnnotation) => typedError<Annotation, AppError>(__TAURI_INVOKE("add_annotation", { id, annotation })),
+	/**
+	 *  Changes an annotation's color and note and returns the updated record.
+	 * 
+	 *  # Errors
+	 * 
+	 *  Returns an [`error::AppError`] when the note is too long, the annotation is
+	 *  absent, or the write fails.
+	 */
+	updateAnnotation: (id: number, color: HighlightColor, note: string) => typedError<Annotation, AppError>(__TAURI_INVOKE("update_annotation", { id, color, note })),
+	/**
+	 *  Deletes one annotation.
+	 * 
+	 *  # Errors
+	 * 
+	 *  Returns an [`error::AppError`] when the annotation is absent or the delete
+	 *  fails.
+	 */
+	removeAnnotation: (id: number) => typedError<null, AppError>(__TAURI_INVOKE("remove_annotation", { id })),
+	/**
 	 *  Saves the stable reading position for one book.
 	 * 
 	 *  The index and the book are validated immediately; the write is coalesced by
@@ -348,6 +384,30 @@ export const commands = {
 };
 
 /* Types */
+/**  A stored highlight or note on one section of a book. */
+export type Annotation = {
+	/**  Database row id. */
+	id: number,
+	/**  Library book the annotation belongs to. */
+	bookId: number,
+	/**  EPUB spine item id or 1-based PDF page number. */
+	section: string,
+	/**  Start of the highlighted range in UTF-16 code units. */
+	start: number,
+	/**  Exclusive end of the highlighted range in UTF-16 code units. */
+	end: number,
+	/**  Exact text covered by the range when the annotation was created. */
+	quote: string,
+	/**  Highlight color. */
+	color: HighlightColor,
+	/**  User note, stored without surrounding whitespace. */
+	note: string,
+	/**  Creation time in Unix milliseconds. */
+	createdAt: number,
+	/**  Last change time in Unix milliseconds. */
+	updatedAt: number,
+};
+
 /**
  *  Stable, serializable error envelope returned by Tauri commands.
  * 
@@ -541,6 +601,19 @@ export type CoverImage = {
 	bytes: number[],
 };
 
+/**  Highlight color of an annotation. */
+export type HighlightColor = 
+/**  Yellow highlight. */
+"yellow" | 
+/**  Green highlight. */
+"green" | 
+/**  Blue highlight. */
+"blue" | 
+/**  Pink highlight. */
+"pink" | 
+/**  Purple highlight. */
+"purple";
+
 /**  Progress emitted synchronously on the install worker. */
 export type InstallProgress = {
 	/**  Catalog voice identifier. */
@@ -582,6 +655,22 @@ export type NarrationEvent_Serialize = {
 	index: number,
 	/**  Error information when relevant. */
 	message: string | null,
+};
+
+/**  Input for creating a highlight or note. */
+export type NewAnnotation = {
+	/**  EPUB spine item id or 1-based PDF page number. */
+	section: string,
+	/**  Start of the highlighted range in UTF-16 code units. */
+	start: number,
+	/**  Exclusive end of the highlighted range in UTF-16 code units. */
+	end: number,
+	/**  Exact text covered by the range. */
+	quote: string,
+	/**  Highlight color. */
+	color: HighlightColor,
+	/**  Initial note; surrounding whitespace is trimmed before storage. */
+	note: string,
 };
 
 /**  Provider availability, voices and supported speaking rates. */

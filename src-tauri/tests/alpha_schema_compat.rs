@@ -90,7 +90,7 @@ fn assert_future_error(error: AppError) {
     assert_eq!(
         serde_json::to_value(error).unwrap(),
         serde_json::json!({"kind": "database", "message":
-            "database schema version 5 is newer than supported version 4"})
+            "database schema version 6 is newer than supported version 5"})
     );
 }
 
@@ -252,7 +252,7 @@ fn v2_upgrade_preserves_supported_list_get_upsert_and_progress_behavior() {
     database
         .with(|connection| {
             let version: i64 = connection.query_row("PRAGMA user_version", [], |row| row.get(0))?;
-            assert_eq!(version, 4);
+            assert_eq!(version, 5);
             let column: (String, i64, Option<String>) = connection.query_row(
                 "SELECT type, [notnull], dflt_value FROM pragma_table_info('books')
                  WHERE name = 'deleted_at'",
@@ -319,7 +319,7 @@ fn v2_upgrade_preserves_supported_list_get_upsert_and_progress_behavior() {
 fn refuses_future_rollback_schema_without_changing_bytes_or_creating_sidecars() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("future.db");
-    drop(fixture(&path, 5));
+    drop(fixture(&path, 6));
     let before = fingerprint(&path);
     assert_future_error(Database::open(&path).err().expect("refuse future schema"));
     assert_eq!(fingerprint(&path), before);
@@ -330,7 +330,7 @@ fn refuses_future_rollback_schema_without_changing_bytes_or_creating_sidecars() 
     let version: i64 = connection
         .query_row("PRAGMA user_version", [], |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 5);
+    assert_eq!(version, 6);
 }
 
 #[test]
@@ -341,7 +341,7 @@ fn future_version_in_live_wal_is_not_ignored_or_checkpointed_on_refusal() {
     keeper
         .execute_batch(
             "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0;
-             PRAGMA user_version = 5;
+             PRAGMA user_version = 6;
              UPDATE books SET title = 'Latest WAL title' WHERE id = 7;",
         )
         .unwrap();
@@ -375,7 +375,7 @@ fn future_wal_without_shm_preserves_data_while_sqlite_rebuilds_coordination() {
     keeper
         .execute_batch(
             "PRAGMA journal_mode = WAL; PRAGMA wal_autocheckpoint = 0;
-             PRAGMA user_version = 5;",
+             PRAGMA user_version = 6;",
         )
         .unwrap();
     // Only synthetic, quiescent fixture files are copied. The version bump lives
